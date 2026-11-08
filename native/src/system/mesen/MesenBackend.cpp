@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "system/RomFormat.hpp"
+#include "system/mesen/RomFormat.hpp"
 #include "system/SystemBase.hpp"
 #include "system/mesen/MesenGbaConfig.hpp"
 #include "system/mesen/MesenGbaSystem.hpp"
@@ -37,9 +37,9 @@ std::unique_ptr<SystemBase> bootMesen(std::unique_ptr<T> sys, double sampleRate,
 
 std::unique_ptr<SystemBase> buildNesSystem(SystemId id, MesenNesConfig cfg, std::vector<std::uint8_t> romBytes,
                                            double sampleRate, std::uint32_t maxBlockFrames, std::string* why) {
-    // The platform's RomFormat gate confirms the bytes actually match the requested platform (a mislabelled ROM is
-    // rejected before Mesen sees it). The node type that made the config is what picked this console.
-    if (detectRomFormat(romBytes) != RomFormat::Nes) {
+    // The console's magic gate confirms the bytes actually match the console (a mislabelled ROM is rejected before
+    // Mesen sees it). The node type that made the config is what picked this console.
+    if (!isNesRom(romBytes)) {
         if (why) *why = "the ROM is not a NES ROM";
         return nullptr;
     }
@@ -49,7 +49,7 @@ std::unique_ptr<SystemBase> buildNesSystem(SystemId id, MesenNesConfig cfg, std:
 
 std::unique_ptr<SystemBase> buildGbaSystem(SystemId id, MesenGbaConfig cfg, std::vector<std::uint8_t> romBytes,
                                            double sampleRate, std::uint32_t maxBlockFrames, std::string* why) {
-    if (detectRomFormat(romBytes) != RomFormat::Gba) {
+    if (!isGbaRom(romBytes)) {
         if (why) *why = "the ROM is not a GBA ROM";
         return nullptr;
     }
@@ -60,14 +60,14 @@ std::unique_ptr<SystemBase> buildGbaSystem(SystemId id, MesenGbaConfig cfg, std:
 
 std::unique_ptr<SystemBase> buildSmsSystem(SystemId id, MesenSmsConfig cfg, std::vector<std::uint8_t> romBytes,
                                            double sampleRate, std::uint32_t maxBlockFrames, std::string* why) {
-    // Deliberately NOT an exact-match gate like the two above. The Sega magic is not required by
-    // any boot ROM, so headerless homebrew is legitimate and TS admits it on the strength of the
-    // file extension (platform.ts). An == RomFormat::Sms gate here would accept such a ROM in the
-    // UI and then fail the construct with no diagnostic. What this still catches - and all it needs
-    // to - is bytes that are positively SOMETHING ELSE, which is the mislabelled-ROM case the gate
-    // exists for. Content wins whenever it says anything, exactly as it does in TS.
-    const RomFormat fmt = detectRomFormat(romBytes);
-    if (fmt != RomFormat::Sms && fmt != RomFormat::Unknown) {
+    // Deliberately NOT an exact-match gate like the two above. The Sega magic is not required by any boot ROM, so
+    // headerless homebrew is legitimate and TS admits it on the strength of the file extension (platform.ts). A
+    // "carries the Sega magic" gate here would accept such a ROM in the UI and then fail the construct with no
+    // diagnostic. What this still catches - and all it needs to - is bytes that are positively SOMETHING ELSE, which is
+    // the mislabelled-ROM case the gate exists for: the NES and GBA logos, and the Game Boy's (this package's own copy
+    // of it, in RomFormat.hpp), which no Mesen console runs. Content wins whenever it says anything, exactly as it does
+    // in TS.
+    if (isNesRom(romBytes) || isGbaRom(romBytes) || carriesGameBoyLogo(romBytes)) {
         if (why) *why = "the ROM is not a Master System or Game Gear ROM";
         return nullptr;
     }

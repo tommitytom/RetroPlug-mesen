@@ -10,7 +10,7 @@
 #include <sstream>
 #include <thread>
 
-#include "system/InputTypes.hpp"
+#include "system/mesen/InputTypes.hpp"
 #include "system/mesen/MesenAudioDevice.hpp"
 #include "system/mesen/MesenGlobalInit.hpp"
 #include "system/mesen/MesenVideoDevice.hpp"
