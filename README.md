@@ -19,9 +19,10 @@ pack.
 
 ## How it builds
 
-- Only inside a RetroPlug checkout, which mounts this repo at `packages/mesen`: `git clone --recursive
-  https://github.com/tommitytom/RetroPlug`, then RetroPlug's `./build.sh`. Its `workspace:*` dependencies resolve
-  only in RetroPlug's pnpm workspace.
+- Only inside a RetroPlug checkout, which mounts this repo at `packages/mesen`. Follow the
+  [Building section of RetroPlug's README](https://github.com/tommitytom/RetroPlug#building) (a recursive clone, the
+  `pnpm install` steps, then `./build.sh`). This repo's `workspace:*` dependencies resolve only in RetroPlug's pnpm
+  workspace.
 - The build makes the pack at `build/packs/mesen/<version>/` and stages it beside the dev binaries.
 - A standalone build of this repo on its own is not available yet.
 
