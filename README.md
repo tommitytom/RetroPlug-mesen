@@ -9,6 +9,15 @@ pack.
 
 `GPL-3.0-only` (see `LICENSE`). `deps/mesen/LICENSE` is the core's own, upstream's.
 
+## Test ROMs
+
+`test/roms/` holds the ROMs the CLI tests boot: the BlipToaster builds (`bliptoaster*.nes`, and `bliptoaster.dbg`, the
+hand-written label file their pinned addresses come from) carry BlipToaster's licence, and the smsggdj builds carry
+smsggdj's; neither is covered by this repo's `GPL-3.0-only`. Each is byte-identical to RetroPlug's
+`resources/roms/` copy.
+A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads it from the folder a by-hand run names
+with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it; `tools/ci.sh` allows exactly those skips.
+
 ## Layout
 
 - `package.json`, `pack.json`: the package and the pack manifest.

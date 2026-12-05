@@ -38,3 +38,10 @@ on its own against RetroPlug's pack SDK (README, How it builds).
 - **No heap ownership crosses the pack's boundary**: a virtual the pack implements returns no owning type and takes one
   only by const reference (RetroPlug's `[packs-boundary]` tests hold it).
 - **Comments never say "step N" or "Task N"**, wrap at 120 columns, and never use the em dash character.
+
+## The tests
+
+- **`test/cli` is flat and holds the helpers beside the tests** (`fixtures.ts`, `resources.ts`): `retroplug-cli test`
+  strips only the folder's own files, so a relative import is `./name.js` and a helper never lives in a subfolder.
+- **A skip fails CI** (`--fail-on-skip`): a case gated on a ROM no public repo carries calls `skip()` through
+  `resourcesDir()`, and `tools/ci.sh` names its file in `--allow-skip <file>=<n>`.

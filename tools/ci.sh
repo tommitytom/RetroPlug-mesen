@@ -41,5 +41,5 @@ mkdir -p "$home"
 cd "$here"
 RETROPLUG_NO_BUNDLED_PACKS=1 RETROPLUG_PACKS_DIR="$home/packs" RETROPLUG_PACKS_CACHE_DIR="$home/packs-cache" \
 	RETROPLUG_USER_CONFIG_DIR="$home/config" \
-	"$sdk/bin/retroplug-cli$exe" --pack "$pack" test test/cli --out "$build/cli-test"
+	"$sdk/bin/retroplug-cli$exe" --pack "$pack" test test/cli --out "$build/cli-test" --fail-on-skip
 echo "ci: passed ($platform)"
