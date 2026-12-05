@@ -2,7 +2,8 @@
 # vendored `mesen` library, their configs, the global init and the NES debug session, the video and audio devices, the
 # shared block tail, the emulated N8 FIFO and its reliable link role, the SMS sync role, the consoles' button tables and
 # ROM gates, the three build functions their nodes' requests carry (rp.host.systems/3), and the three node types. Added by
-# retroplug_package(mesen) (cmake/packages.cmake).
+# retroplug_package(mesen): RetroPlug's configure in its checkout, or this repo's root CMakeLists.txt against
+# the pack SDK.
 #
 # It builds on the system package's contract and on the node SDK, and declares the n8-wire package: NesN8FifoRole speaks
 # BlipToaster's reliable link (transport/N8ReliableLink.hpp) from the cart's side, and rp.mesen.nes's expansion-volume
@@ -63,6 +64,7 @@ target_link_libraries(retroplug-mesen
 # and PSG, the GBA's firmware choice and block triad, the shared drain tail, and Mesen's own shared pieces this fork
 # patches for the block thread. Every case builds its core (or its role) directly, so this binary links no shell target;
 # the sender's half of the reliable link is the N8 pack's own test binary's. Run by `pnpm test:plugin`.
+# Its ROMs are this repo's own copies (test/roms/), so it builds the same in RetroPlug's checkout and on its own.
 retroplug_add_test_binary(
     NAME     retroplug-mesen-test
     SOURCES  test/NesApuLatency.test.cpp         # runtime NES APU flush window (live apuLatencyMs knob)
@@ -78,9 +80,9 @@ retroplug_add_test_binary(
              test/N8ReliableLink.test.cpp        # the emulated cart FIFO's side of the reliable link
     LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
-    DEFS     RP_BLIPTOASTER_ROM_PATH="${CMAKE_SOURCE_DIR}/resources/roms/bliptoaster.nes"
-             RP_SMS_ROM_PATH="${CMAKE_SOURCE_DIR}/resources/roms/smsggdj_v0_45.sms"
-             RP_GG_ROM_PATH="${CMAKE_SOURCE_DIR}/resources/roms/smsggdj_v0_45.gg")
+    DEFS     RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
+             RP_SMS_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.sms"
+             RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg")
 
 # --- retroplug-mesen-pack: the same entry built as a pack (cmake/packs.cmake), staged at build/packs/mesen/0.1.0/ from
 # ../pack.json. Built by name, or by what loads it: retroplug-packs-test boots a NES through it and holds its PCM to

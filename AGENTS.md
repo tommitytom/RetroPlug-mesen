@@ -1,8 +1,8 @@
 # Agent guide: RetroPlug's Mesen pack
 
 Rules only. How the pack loads, the hosts and the test tiers are RetroPlug's docs
-(https://github.com/tommitytom/RetroPlug, `spec/`); this repo is mounted there at `packages/mesen` and builds only in
-that checkout.
+(https://github.com/tommitytom/RetroPlug, `spec/`); this repo is mounted there at `packages/mesen` and builds there or on
+its own against RetroPlug's pack SDK (README, How it builds).
 
 ## Workflow
 
@@ -11,6 +11,9 @@ that checkout.
   `packages/mesen` pointer in RetroPlug in the change that needs it. RetroPlug never bumps the pointer without checking
   what it pulls in.
 - **A commit that breaks the pack contract is RetroPlug's to version** (`RP_API_LEVEL`); the pack follows it.
+- **`sdk.json` pins the RetroPlug commit whose CI built the SDK this repo builds against**: bump it deliberately, as a
+  submodule pointer is, and only to a commit with a green `build.yml` run (its artifacts last 90 days; an expired pin is
+  re-run there or bumped). `tools/ci.sh` is what CI runs; run it before pushing.
 
 ## The core (`deps/mesen`)
 
