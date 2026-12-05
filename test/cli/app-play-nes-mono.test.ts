@@ -1,5 +1,5 @@
 // The NES individual-mono per-channel path (renderAudioPerChannel mode 3), proven end-to-end through the
-// real Mesen core + the app stores: n8-midi's notes rendered as the 5 SEPARATE core APU channels - 
+// real Mesen core + the app stores: n8-midi's notes rendered as the 5 SEPARATE core APU channels -
 // Square1, Square2, Triangle, Noise, DMC - instead of the mix. These are raw pre-DAC linear levels that
 // explicitly DON'T sum to the mix (section 5b); the test proves ISOLATION: a note on one channel lights that
 // channel's stream while the other four stay quiet, which a mix copied five ways could never show. The

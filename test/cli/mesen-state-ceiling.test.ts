@@ -13,8 +13,9 @@
 // core runs.
 //
 // COVERAGE LIMIT: the GBA leg is the one that actually reproduces the bug, and it needs a GBA ROM that is
-// not in this repo, so it SKIPS unless a by-hand run names the resources folder (`-- --resources <dir>`); tools/ci.sh allows that one skip. The NES leg runs everywhere but would have
-// passed before the fix too - it guards against a future regression on the core that is always available.
+// not in this repo, so it SKIPS unless a by-hand run names the resources folder (`-- --resources <dir>`);
+// tools/ci.sh allows that one skip. The NES leg runs everywhere but would have passed before the fix too - it guards
+// against a future regression on the core that is always available.
 // Moved from RetroPlug's test-native/mesen-state-ceiling.test.ts (part 3b).
 import { test, expect, skip, bootSession, DirectGraph } from "retroplug-cli";
 import { resourcesDir } from "./resources.js";
@@ -31,7 +32,9 @@ test("GBA: the published savestate tracks the running core, never freezing on th
   const s = bootSession();
   const be = s.backend;
   const dir = resourcesDir();
-  if (dir == null) skip("mesen-state-ceiling GBA leg: the GBA ROM is in the resources folder, which no --resources names");
+  if (dir == null) {
+    skip("mesen-state-ceiling GBA leg: the GBA ROM is in the resources folder, which no --resources names");
+  }
   const GBA = dir + "/roms/nanoloop287d.gba";
   if (!be.fileExists(GBA)) skip(`mesen-state-ceiling GBA leg: no GBA ROM at ${GBA}`);
   const audio = s.audio;

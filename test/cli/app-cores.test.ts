@@ -43,7 +43,9 @@ function bootsAndRenders(
   const copy = `${be.configDir()}/app-cores/${rom.slice(rom.lastIndexOf("/") + 1)}`;
   expect(be.writeFileAtomic(copy, be.readFile(rom)!)).toBeTruthy();
   const sav = rom.slice(0, rom.lastIndexOf(".")) + ".sav";
-  if (be.fileExists(sav)) expect(be.writeFileAtomic(copy.slice(0, copy.lastIndexOf(".")) + ".sav", be.readFile(sav)!)).toBeTruthy();
+  if (be.fileExists(sav)) {
+    expect(be.writeFileAtomic(copy.slice(0, copy.lastIndexOf(".")) + ".sav", be.readFile(sav)!)).toBeTruthy();
+  }
   const res = project.systems.loadRom(copy);
   expect(res != null && "system" in res).toBeTruthy(); // a real system id, not a deferred project
   const id = (res as { system: number }).system;

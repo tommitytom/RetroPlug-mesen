@@ -223,7 +223,8 @@ test("a project with one unreadable ROM loads the rest, with a note", () => {
   be.writeFileAtomic(badPath, bad);
   const goodPath = be.configDir() + "/rp-construct-edit-good.nes";
   be.writeFileAtomic(goodPath, be.readFile(NES)!);
-  // A project resolves a relative ROM path against its own folder, and every file here sits in the config directory.
+  // A project resolves a ROM name against the project file's own folder, so the ROMs are named by basename and sit
+  // beside it in the config directory (`${outDir}/.cfg/<name>`).
   const projectPath = be.configDir() + "/rp-construct-edit-bad.rplg";
   const systems = [
     { platform: "nes", core: "mesen", romPath: "rp-construct-edit-good.nes", roles: [{ kind: "mesen", config: {} }] },

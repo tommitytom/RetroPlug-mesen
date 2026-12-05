@@ -48,6 +48,7 @@ from the copy, since a rebuild flushes into the sibling. The roles of RetroPlug'
 - `native/`: the `retroplug-mesen` library, its roles, the `rp.mesen.*` nodes, and `retroplug-mesen-test`.
 - `ts/`: the app, UI and consoles halves.
 - `examples/`: example scripts.
+- `test/cli/`: the CLI tests (see The CLI tests); `test/roms/`: the ROMs they boot, with their licences.
 - `deps/mesen/`: the core, at upstream `b9fa69d` with RetroPlug's marked edits (`RetroPlug:` comments).
 
 ## How it builds

@@ -6,7 +6,7 @@
 // Two numeric knobs are RANGES with a handful of steps: the role schema accepts any value inside its bound, so a
 // project written elsewhere still shows the nearest step rather than a blank. `driveRealCart` is the descriptor's own
 // opt-out field (`realCartOptOut`), read by buildGraph to decide which system drives the physical cart; the NES
-// descriptor names that field as this row's key, and mesen's ts/test/ui.test.ts pins the two spellings together.
+// descriptor names that field as this row's key, and mesen's test/cli/ui.test.ts pins the two spellings together.
 import { defineUi, type RoleRow } from "@retroplug/ui/contribution";
 import { REGION_VALUES } from "../enums";
 
