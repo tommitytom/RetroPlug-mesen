@@ -2,7 +2,8 @@
 # Builds and tests this pack on its own against a RetroPlug pack SDK (tools/fetch-sdk.sh): the pack and its .rppack,
 # retroplug-mesen-test, and the CLI tests (test/cli) and the parity groups (test/parity) on the SDK's retroplug-cli with
 # the built pack on its pack path. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
-# RP_PARITY_REQUIRE_TARGET=1 this script first refuses a pack built by another compiler than the SDK's.
+# RP_PARITY_REQUIRE_TARGET=1 (or RP_PARITY_UPDATE=1, a re-record) this script first refuses a pack built by another
+# compiler than the SDK's.
 # The repo's CI runs it on every pack platform against the SDK sdk.json pins, and RetroPlug's CI runs it against
 # the SDK each of its own runs makes (its mesen-downstream job).
 #
@@ -36,7 +37,7 @@ if [ "$platform" = windows-x64 ]; then exe=".exe"; fi
 # The exact-audio parity baselines are only comparable between builds of one compiler family and major version: the
 # SDK's retroplug-sdk.json names the compiler RetroPlug's build used ("GNU 13.3.0"), CMakeLists.txt writes this build's
 # (compiler.txt, "GNU 13.3.0" too), and the IDs and majors must agree.
-if [ "${RP_PARITY_REQUIRE_TARGET:-}" = 1 ]; then
+if [ "${RP_PARITY_REQUIRE_TARGET:-}" = 1 ] || [ "${RP_PARITY_UPDATE:-}" = 1 ]; then
 	sdk_compiler="$(json "$sdk/retroplug-sdk.json" compiler)"
 	pack_compiler="$(cat "$build/compiler.txt")"
 	if [ "${sdk_compiler%% *}" != "${pack_compiler%% *}" ] || \

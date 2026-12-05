@@ -12,7 +12,7 @@
 //   RP_PARITY_EMIT=<file>  internal: the child a recording spawns to run one case alone writes its digest here
 // A group file is its own stripped module under `retroplug-cli test`, so it passes its own `import.meta.url` to
 // runGroup, which is what the recording's alone-run spawns.
-import { test, expect, skip, keepAlive } from "retroplug-cli";
+import { test, expect, skip, keepAlive, hostArgs } from "retroplug-cli";
 import { Rig, type Segment } from "./rig.js";
 import {
   bytesDigest,
@@ -176,7 +176,9 @@ async function runAlone(rig: Rig, name: string, selfPath: string): Promise<CaseD
   // earlier case wrote (a ROM copy, a battery) then differs alone, and is refused as order-dependent. Nothing
   // removes it here: the test runner deletes this process's whole temp dir, subdirectories included.
   const childConfig = `${configDir}/alone-${++aloneRuns}`;
-  const child = tjs.spawn([tjs.exePath, selfPath], {
+  const child = // The parent's session arguments follow the file, as `retroplug-cli <session.js> [args...]` takes them, so the child
+    // sees the same `--resources` (a case that needs a sibling ROM) as its parent.
+    tjs.spawn([tjs.exePath, selfPath, ...hostArgs()], {
     env: {
       ...env,
       RETROPLUG_USER_CONFIG_DIR: childConfig,

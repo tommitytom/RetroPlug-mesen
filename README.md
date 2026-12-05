@@ -51,10 +51,12 @@ cores power on in a fixed state; the CLI hands every file its parent's environme
 The baselines are one target's bytes (`linux-x64-gnu13`, gcc 13): elsewhere a case must agree with itself, and with
 `RP_PARITY_REQUIRE_TARGET=1` (the linux-x64 CI leg, built with `CC=gcc-13 CXX=g++-13`) `tools/ci.sh` first refuses a
 pack built by another compiler than the SDK's and every case must match its baseline. A mismatch is a real change to the
-audio, never noise; an intentional one re-records the groups it moves (`RP_PARITY_UPDATE=1` on the target, and
-`RP_PARITY_ONLY=<case>` for one case; an unfiltered recording also runs each case alone in a child process to prove it
-does not depend on the cases before it). The `gba` group needs nanoloop and skips without `-- --resources <dir>`
-(`--allow-skip gba=2` in `tools/ci.sh`).
+audio, never noise; an intentional one re-records the groups it moves, through `tools/ci.sh` so the pack's compiler
+is held to the SDK's: `RP_PARITY_UPDATE=1 tools/ci.sh .retroplug-sdk build-ci` (add `RP_PARITY_ONLY=<case>` for one
+case; this records every parity group it runs, and an unfiltered recording also runs each case alone in a child
+process to prove it does not depend on the cases before it). The `gba` group needs nanoloop and skips without
+`-- --resources <dir>` (`--allow-skip gba=2` in `tools/ci.sh`; a by-hand gba run or re-record passes the flag to
+`retroplug-cli test`, and the alone-run children get it too).
 
 ## Layout
 
