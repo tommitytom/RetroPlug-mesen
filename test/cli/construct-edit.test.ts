@@ -10,9 +10,10 @@
 // at their defaults: an edit must stay live rather than move its node's rebuild key under a live id.
 //
 // RetroPlug keeps the shell's half of each of these on its own fixture console: this file holds what Mesen does.
+// Every NES and SMS case of the original is here: a ROM rewritten on disk and a project with one unreadable ROM too.
 // Moved from RetroPlug's test-native/app-construct-edit.test.ts as it stood before that file moved onto the fixture
 // console (part 3b).
-import { test, expect, skip, bootSession } from "retroplug-cli";
+import { test, expect, skip, bootSession, MemoryRegion } from "retroplug-cli";
 import { buildMetronomeBlock, buildConfigBlock, buildSmdj4Sav, BLOCK_LEN, WRAM_BASE, P_PHRASES, P_CHAINS, P_SONG,
   P_INSTR, STEPS_PER_PHRASE, CHAIN_ENTRIES, HIT_NOTE, SMS_ROWS_PER_BEAT, SMS_SYNC_OFF } from "./smsSyncSong.js";
 
@@ -168,4 +169,87 @@ test("a sparse stored NES config keeps a live edit, a param and a later live edi
   expect(be.getCoreTransportStats(rebuilt).rxCapacity).toBe(2048);
   store.removeSystem(rebuilt);
   store.removeSystem(second);
+});
+
+test("a ROM rewritten on disk is what reset and a construct-time edit boot; a deleted one fails its rebuild", () => {
+  const { backend: be, project } = bootSession();
+  const first = "test/roms/bliptoaster.nes";
+  const second = "test/roms/bliptoaster-vrc6.nes";
+  if (!be.fileExists(first) || !be.fileExists(second)) skip(`no ROMs at ${first}`);
+  const store = project.systems;
+  const temp = be.configDir() + "/rp-construct-edit-rom.nes";
+  // The PRG image a file holds (iNES: 16-byte header, then PRG banks), which readMemory(Rom) answers for a live core.
+  const prgOf = (bytes: Uint8Array): Uint8Array => bytes.slice(16, 16 + bytes[4] * 0x4000);
+  const prg = (id: number): Uint8Array => new Uint8Array(be.readMemory(id, MemoryRegion.Rom)!);
+  const a = prgOf(be.readFile(first)!);
+  const b = prgOf(be.readFile(second)!);
+  expect(a.slice(0, 64).some((v, i) => v !== b[i])).toBe(true);
+  be.writeFileAtomic(temp, be.readFile(first)!);
+  const id = store.addSystem(temp)!;
+  expect(prg(id).slice(0, 64)).toEqual(a.slice(0, 64));
+  // Rebuild the ROM on disk, then Reset: the reset boots the bytes that are there now, not the resource the old node
+  // read (the pre-C3 behaviour, when every in-place rebuild handed the build the ROM's path).
+  be.writeFileAtomic(temp, be.readFile(second)!);
+  const reset = store.reset(id)!;
+  expect(prg(reset).slice(0, 64)).toEqual(b.slice(0, 64));
+  // A construct-time edit is an in-place rebuild too, so it reads the file again (here back to the first image).
+  be.writeFileAtomic(temp, be.readFile(first)!);
+  expect(store.setRoleConfig(reset, "mesen", { fifo: "hardware" })).toBe(true);
+  const rebuilt = store.view()[0].id;
+  expect(rebuilt === reset).toBe(false);
+  const rebuiltResources = store.systems()[0].resources;
+  // A ROM deleted since it was booted fails the rebuild rather than silently succeeding on the old bytes: the verb
+  // answers null, the system is the one that was, and its core still runs the image it booted. This is what every
+  // in-place verb did before C3 parked a core, and what a node's re-read costs: the file is read again, so a gone
+  // file is a gone boot.
+  be.deleteFile(temp);
+  expect(store.reset(rebuilt)).toBe(null);
+  expect(store.view().map((e) => e.id)).toEqual([rebuilt]);
+  expect(store.systems()[0].resources).toEqual(rebuiltResources);
+  expect(prg(rebuilt).slice(0, 64)).toEqual(a.slice(0, 64));
+  store.removeSystem(rebuilt);
+  be.deleteFile(temp);
+});
+
+test("a project with one unreadable ROM loads the rest, with a note", () => {
+  const { backend: be, project } = bootSession();
+  if (!be.fileExists(NES)) skip(`no ROM at ${NES}`);
+  // A ROM this build cannot boot: an iNES header with no PRG banks, which Mesen refuses. It classifies as NES, so a load
+  // reaches the file and the engine's BUILD is what fails - the case a saved project has to survive, since a node whose
+  // build fails refuses its document and the load drops that system.
+  const badPath = be.configDir() + "/rp-construct-edit-bad.nes";
+  const bad = new Uint8Array(16);
+  bad.set([0x4e, 0x45, 0x53, 0x1a], 0); // "NES\x1A", 0 PRG banks, 0 CHR banks
+  be.writeFileAtomic(badPath, bad);
+  const goodPath = be.configDir() + "/rp-construct-edit-good.nes";
+  be.writeFileAtomic(goodPath, be.readFile(NES)!);
+  // A project resolves a relative ROM path against its own folder, and every file here sits in the config directory.
+  const projectPath = be.configDir() + "/rp-construct-edit-bad.rplg";
+  const systems = [
+    { platform: "nes", core: "mesen", romPath: "rp-construct-edit-good.nes", roles: [{ kind: "mesen", config: {} }] },
+    { platform: "nes", core: "mesen", romPath: "rp-construct-edit-bad.nes", roles: [{ kind: "mesen", config: {} }] },
+    { platform: "gb", core: "sameboy", embeddedRom: "mgb", roles: [{ kind: "sameboy", config: {} }, { kind: "mgb", config: {} }] },
+  ];
+  be.writeFileAtomic(projectPath, new TextEncoder().encode(JSON.stringify({ schemaVersion: "4", settings: {}, systems })));
+
+  const fresh = project;
+  const notes: string[] = [];
+  const warn = console.warn;
+  console.warn = (...args: unknown[]): void => void notes.push(args.map(String).join(" "));
+  let outcome: unknown;
+  try {
+    outcome = fresh.load(projectPath);
+  } finally {
+    console.warn = warn;
+  }
+  console.log(`[construct-edit] a load with one unreadable ROM: ${JSON.stringify(outcome)}; notes: ${notes.join(" | ")}`);
+  expect(outcome).toEqual({ kind: "loaded", systems: 2 }); // the two good systems, not the whole project lost
+  expect(fresh.systems.systems().length).toBe(2);
+  // Both are placed on the engine: a placed system's savestate snapshot answers a read.
+  for (const e of fresh.systems.systems()) expect(be.readState(e.id) !== null).toBe(true);
+  expect(notes.some((n: string) => n.includes("loads without it"))).toBe(true); // the note names what the load skipped
+  for (const e of fresh.systems.systems()) fresh.systems.removeSystem(e.id);
+  be.deleteFile(badPath);
+  be.deleteFile(goodPath);
+  be.deleteFile(projectPath);
 });
