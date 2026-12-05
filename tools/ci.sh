@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds and tests this pack on its own against a RetroPlug pack SDK (tools/fetch-sdk.sh): the pack and its .rppack,
-# retroplug-mesen-test, and the CLI tests (test/cli) on the SDK's retroplug-cli with the built pack on its pack path.
+# retroplug-mesen-test, and the CLI tests (test/cli) and the parity groups (test/parity) on the SDK's retroplug-cli with
+# the built pack on its pack path. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
+# RP_PARITY_REQUIRE_TARGET=1 this script first refuses a pack built by another compiler than the SDK's.
 # The repo's CI runs it on every pack platform against the SDK sdk.json pins, and RetroPlug's CI runs it against
 # the SDK each of its own runs makes (its mesen-downstream job).
 #
@@ -30,6 +32,22 @@ cmake --build "$build" --target retroplug-mesen-pack-archive retroplug-mesen-tes
 
 exe=""
 if [ "$platform" = windows-x64 ]; then exe=".exe"; fi
+
+# The exact-audio parity baselines are only comparable between builds of one compiler family and major version: the
+# SDK's retroplug-sdk.json names the compiler RetroPlug's build used ("GNU 13.3.0"), CMakeLists.txt writes this build's
+# (compiler.txt, "GNU 13.3.0" too), and the IDs and majors must agree.
+if [ "${RP_PARITY_REQUIRE_TARGET:-}" = 1 ]; then
+	sdk_compiler="$(json "$sdk/retroplug-sdk.json" compiler)"
+	pack_compiler="$(cat "$build/compiler.txt")"
+	if [ "${sdk_compiler%% *}" != "${pack_compiler%% *}" ] || \
+		[ "$(echo "${sdk_compiler#* }" | cut -d. -f1)" != "$(echo "${pack_compiler#* }" | cut -d. -f1)" ]; then
+		echo "ci: the pack was built with '$pack_compiler' but the SDK (and the parity baselines) with '$sdk_compiler':" \
+			"build with the same compiler ID and major version (CC=gcc-13 CXX=g++-13 for GNU 13)" >&2
+		exit 2
+	fi
+	echo "ci: compiler $pack_compiler matches the SDK's $sdk_compiler"
+fi
+
 "$build/bin/retroplug-mesen-test$exe"
 
 # The CLI tests run from the repo's root (their ROM paths are relative to it), with the built version folder as their
@@ -39,8 +57,18 @@ home="$build/cli-home"
 rm -rf "$home"
 mkdir -p "$home"
 cd "$here"
-RETROPLUG_NO_BUNDLED_PACKS=1 RETROPLUG_PACKS_DIR="$home/packs" RETROPLUG_PACKS_CACHE_DIR="$home/packs-cache" \
-	RETROPLUG_USER_CONFIG_DIR="$home/config" \
-	"$sdk/bin/retroplug-cli$exe" --pack "$pack" test test/cli --out "$build/cli-test" --fail-on-skip \
+# cli_test <folder> <out dir> <retroplug-cli test arguments...>: one folder of tests, as above.
+cli_test() {
+	local dir="$1" out="$2"
+	shift 2
+	RETROPLUG_NO_BUNDLED_PACKS=1 RETROPLUG_PACKS_DIR="$home/packs" RETROPLUG_PACKS_CACHE_DIR="$home/packs-cache" \
+		RETROPLUG_USER_CONFIG_DIR="$home/config" \
+		"$sdk/bin/retroplug-cli$exe" --pack "$pack" test "$dir" --out "$out" --fail-on-skip "$@"
+}
+cli_test test/cli "$build/cli-test" \
 	--allow-skip app-cores=1 --allow-skip mesen-state-ceiling=1 --allow-skip risa-m0-spike=1
+# The parity groups hash exact output, so their cores power on in a fixed state: the CLI hands every file its parent's
+# environment, so the variable is set for this whole invocation rather than per file. gba needs nanoloop, which no
+# public repo carries, and skips both its cases.
+RETROPLUG_DETERMINISTIC=1 cli_test test/parity "$build/parity-test" --allow-skip gba=2
 echo "ci: passed ($platform)"

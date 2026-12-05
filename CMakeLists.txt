@@ -10,6 +10,10 @@ endif()
 
 project(retroplug-mesen LANGUAGES C CXX)
 
+# The compiler this build uses, for tools/ci.sh's check against the SDK's (the parity baselines are one compiler's
+# bytes).
+file(WRITE "${CMAKE_BINARY_DIR}/compiler.txt" "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
+
 find_package(RetroPlugSDK REQUIRED CONFIG)
 # native/CMakeLists.txt: the core, the retroplug-mesen library, retroplug-mesen-test and retroplug-mesen-pack (with
 # its -archive), staged at build/packs/mesen/<version>/ as RetroPlug's build stages it.

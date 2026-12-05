@@ -45,6 +45,15 @@ jobs:
         if: runner.os == 'macOS'
         run: brew install ninja
 
+      # The parity baselines are exact bytes recorded on gcc 13 (linux-x64-gnu13): this leg builds with it, and
+      # tools/ci.sh refuses a pack from another compiler.
+      - name: Build with gcc 13 and hold the parity baselines to it (Linux x64)
+        if: matrix.platform == 'linux-x64'
+        run: |
+          echo "CC=gcc-13" >> "$GITHUB_ENV"
+          echo "CXX=g++-13" >> "$GITHUB_ENV"
+          echo "RP_PARITY_REQUIRE_TARGET=1" >> "$GITHUB_ENV"
+
       - name: Fetch the pinned SDK
         shell: bash
         run: tools/fetch-sdk.sh .retroplug-sdk ${{ matrix.platform }}
