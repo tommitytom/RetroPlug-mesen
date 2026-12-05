@@ -1,0 +1,47 @@
+{
+ "cases": {
+  "pinSplit-then-stereo": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "a7e769dc",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0",
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "af6f84d7 0.06752",
+      "c012e62d 0.06999",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "23162f2a 0.1035",
+      "23162f2a 0.1035",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  }
+ },
+ "target": "linux-x64-gnu13"
+}

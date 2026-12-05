@@ -1,0 +1,238 @@
+{
+ "cases": {
+  "perChannel-nes-channels": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "b2f30f59",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "8096c22d 0.3048",
+      "e89205c5 0",
+      "9f65b1fc 0.3043",
+      "e89205c5 0",
+      "cc66a18b 0.2346",
+      "e89205c5 0",
+      "97849790 0.2482",
+      "e89205c5 0",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perChannel-nes-individualMono-role": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "b2f30f59",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "8096c22d 0.3048",
+      "e89205c5 0",
+      "9f65b1fc 0.3043",
+      "e89205c5 0",
+      "cc66a18b 0.2346",
+      "e89205c5 0",
+      "97849790 0.2482",
+      "e89205c5 0",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perChannel-nes-mix": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "5af80597",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "93b096b2 0.1156",
+      "93b096b2 0.1156"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perChannel-nes-pins": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "b2f30f59",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "61eeb87d 0.07686",
+      "e89205c5 0",
+      "f14472eb 0.08577",
+      "e89205c5 0",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perChannel-nes-pinsPlusRef": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "b2f30f59",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "61eeb87d 0.07686",
+      "e89205c5 0",
+      "f14472eb 0.08577",
+      "e89205c5 0",
+      "e89205c5 0",
+      "e89205c5 0",
+      "dc80d8c0 0.1157",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perChannel-nes-stereoModPins-role": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "b2f30f59",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "61eeb87d 0.07686",
+      "e89205c5 0",
+      "f14472eb 0.08577",
+      "e89205c5 0",
+      "e89205c5 0",
+      "e89205c5 0"
+     ]
+    }
+   ],
+   "sram": {}
+  },
+  "perSystem-nes-channelSplit": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "5af80597",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 28800,
+     "lanes": [
+      "93b096b2 0.1156",
+      "93b096b2 0.1156"
+     ]
+    }
+   ],
+   "sram": {}
+  }
+ },
+ "target": "linux-x64-gnu13"
+}
