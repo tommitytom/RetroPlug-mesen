@@ -43,5 +43,8 @@ on its own against RetroPlug's pack SDK (README, How it builds).
 
 - **`test/cli` is flat and holds the helpers beside the tests** (`fixtures.ts`, `resources.ts`): `retroplug-cli test`
   strips only the folder's own files, so a relative import is `./name.js` and a helper never lives in a subfolder.
+- **A test imports only the SDK** (`retroplug-cli`, `pack:mesen/*`): no `@retroplug/*`, no path into RetroPlug's tree.
+- **A battery cart is booted from a copy in `configDir()`** with its `.sav`, and every system a case builds is removed
+  once its state is read.
 - **A skip fails CI** (`--fail-on-skip`): a case gated on a ROM no public repo carries calls `skip()` through
-  `resourcesDir()`, and `tools/ci.sh` names its file in `--allow-skip <file>=<n>`.
+  `resourcesDir()`, and `tools/ci.sh` names its file in `--allow-skip <file>=<n>` (README, The CLI tests).

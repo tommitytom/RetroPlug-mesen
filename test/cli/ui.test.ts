@@ -1,0 +1,56 @@
+// Two spellings of one fact, pinned (RetroPlug's docs/modular-graph-phase-f4b-design.md section 4.3). "Drive Real Cart"
+// is a declarative row over the mesen role's `driveRealCart`, and the NES console descriptor names the same field as
+// its real-cart opt-out (`realCartOptOut`), which buildGraph reads to decide which system's traffic reaches a physical
+// cart. A rename on either side would leave the row editing a key nothing places by, and nothing else would notice.
+// Also the descriptor half of the NES's per-channel split: only the NES declares `splits.pins`.
+// Moved from this pack's ts/test/ui.test.ts onto the CLI, which serves the pack's halves (part 3b).
+import { test, expect } from "retroplug-cli";
+
+test("the Drive Real Cart row edits the field the NES descriptor names as its real-cart opt-out", async () => {
+  const { MESEN_ROWS } = await import("pack:mesen/ui");
+  const { MESEN_ROLE } = await import("pack:mesen/app");
+  const consoles = (await import("pack:mesen/consoles")).default;
+  const nes = consoles.consoles?.find((descriptor) => descriptor.platforms.some((p) => p.id === "nes"));
+  expect(nes !== undefined).toBe(true);
+  const optOut = nes!.platforms.find((p) => p.id === "nes")!.realCartOptOut;
+  const row = MESEN_ROWS.find((r) => r.id === "sys-nes-drive-cart");
+  expect(row !== undefined).toBe(true);
+  expect(row!.key).toBe(optOut);
+  // The row is a toggle over the role's own field, and its default is the schema's (ON: every project drove a cart
+  // before the setting existed).
+  expect("toggle" in row!).toBe(true);
+  expect(MESEN_ROLE.schema.parse({})[row!.key]).toBe(true);
+});
+
+test("the NES rows are gated on the platform, and every row edits a key of the mesen schema", async () => {
+  const { MESEN_ROWS } = await import("pack:mesen/ui");
+  const { MESEN_ROLE } = await import("pack:mesen/app");
+  const schema = MESEN_ROLE.schema.parse({});
+  for (const row of MESEN_ROWS) {
+    expect(Object.prototype.hasOwnProperty.call(schema, row.key)).toBe(true);
+    expect(row.role).toBe("mesen");
+  }
+  const nesRows = MESEN_ROWS.filter((row) => row.platforms?.includes("nes")).map((row) => row.id);
+  expect(nesRows).toEqual([
+    "sys-nes-region",
+    "sys-nes-spritelimit",
+    "sys-nes-apu-latency",
+    "sys-nes-exp-volume",
+    "sys-nes-drive-cart",
+  ]);
+  expect(MESEN_ROWS.find((row) => row.id === "sys-sms-fm")!.platforms).toEqual(["sms", "gg"]);
+});
+
+test("only the NES descriptor declares splits.pins; the SMS, GG and GBA descriptors do not", async () => {
+  const consoles = (await import("pack:mesen/consoles")).default;
+  const descriptorOf = (platform: string) =>
+    consoles.consoles?.find((descriptor) => descriptor.platforms.some((p) => p.id === platform));
+  const nes = descriptorOf("nes");
+  expect(nes !== undefined).toBe(true);
+  expect(nes!.splits?.pins !== undefined).toBe(true);
+  for (const platform of ["sms", "gg", "gba"]) {
+    const descriptor = descriptorOf(platform);
+    expect(descriptor !== undefined, `${platform} has a descriptor`).toBe(true);
+    expect(descriptor!.splits?.pins === undefined, `${platform} declares no splits.pins`).toBe(true);
+  }
+});

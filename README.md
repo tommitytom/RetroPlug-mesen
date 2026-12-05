@@ -20,7 +20,27 @@ pack.
 Each is byte-identical to RetroPlug's `resources/roms/` copy.
 
 A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads it from the folder a by-hand run names
-with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it; `tools/ci.sh` allows exactly those skips.
+with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it.
+
+## The CLI tests
+
+`test/cli` is the pack's own test folder: `tools/ci.sh` runs it on every platform with `retroplug-cli test test/cli
+--fail-on-skip`, the built pack as the one pack on the path. A skip fails the run unless `tools/ci.sh` allows it with
+`--allow-skip <file>=<n>`; the three it allows are the cases whose ROM is not in this repo and which skip without
+`--resources`: `app-cores=1` (the GBA boot), `mesen-state-ceiling=1` (the GBA leg) and `risa-m0-spike=1` (a risa build).
+To run those too, on a machine with RetroPlug's sibling resources tree:
+
+```
+retroplug-cli --pack <built pack folder> test test/cli --fail-on-skip -- --resources /workspaces/resources
+```
+
+The rules for a test here: it imports only the SDK (`from "retroplug-cli"`, and `pack:mesen/ui`, `pack:mesen/app`,
+`pack:mesen/consoles` for the pack's own halves), never an `@retroplug/*` package or a path into RetroPlug's tree;
+the folder is flat, with a helper beside the tests, and a relative import spells `.js`; ROMs are `test/roms/<file>`
+(the CLI tests run from this repo's root); a scratch file goes under `s.backend.configDir()`; and a battery cart (an
+smsggdj ROM, which has a sibling `.sav`, or a battery NES) is copied with its `.sav` to `configDir()` and booted
+from the copy, since a rebuild flushes into the sibling. The roles of RetroPlug's part 6 packages (`sms-sync`,
+`bliptoaster`, `nes-n8-midi`) come from the SDK's CLI, not from this repo.
 
 ## Layout
 
