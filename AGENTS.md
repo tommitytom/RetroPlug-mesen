@@ -48,3 +48,20 @@ on its own against RetroPlug's pack SDK (README, How it builds).
   once its state is read.
 - **A skip fails CI** (`--fail-on-skip`): a case gated on a ROM no public repo carries calls `skip()` through
   `resourcesDir()`, and `tools/ci.sh` names its file in `--allow-skip <file>=<n>` (README, The CLI tests).
+- **A parity mismatch is a real change to the audio, never noise.** `test/parity` runs as its own invocation,
+  `RETROPLUG_DETERMINISTIC=1 retroplug-cli --pack <pack> test test/parity` (`tools/ci.sh`'s second `cli_test`; the
+  variable is the whole invocation's, because the CLI hands every file its parent's environment). The goldens are
+  `linux-x64-gnu13`'s bytes (gcc 13): elsewhere a case must agree with itself. Under `RP_PARITY_REQUIRE_TARGET=1` (this
+  repo's linux-x64 CI leg, and RetroPlug's `mesen-downstream` job) or `RP_PARITY_UPDATE=1`, `tools/ci.sh` first refuses
+  a pack whose compiler (`compiler.txt`) differs from the SDK's (`retroplug-sdk.json`'s `compiler`) by ID or major
+  version, and under the first every case must then match its baseline on target.
+- **A change of this repo's own that moves a golden re-records the groups it moves in the same commit**, through
+  `tools/ci.sh` (`RP_PARITY_UPDATE=1`, `RP_PARITY_ONLY=<case>` for one case; README, The parity tests).
+- **A RetroPlug change that moves a golden here** is re-recorded on a branch of this repo against the SDK built from
+  that RetroPlug change; the RetroPlug change points `packages/mesen` at the branch commit, so its `mesen-downstream`
+  job proves the new goldens against its own SDK; and once RetroPlug's run is green, the branch bumps `sdk.json` to
+  that RetroPlug commit and merges to `main`. `main` never holds a golden no green RetroPlug run has proved.
+- **The goldens depend on the part 6 packages' roles through the SDK's CLI**: its `retroplug-cli` is built from
+  RetroPlug's `desktop` product, which links `bliptoaster`, `smsggdj` and `risa`, so `bliptoaster.nes` gets
+  BlipToaster's roles and the `nes-n8-midi` role and an smsggdj ROM gets `sms-sync`. When part 6 takes those packages
+  out of `desktop`, the goldens that ride their roles are re-recorded, as a real change, by the rule above.
