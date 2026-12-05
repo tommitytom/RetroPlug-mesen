@@ -1,8 +1,8 @@
 # Agent guide: RetroPlug's Mesen pack
 
 Rules only. How the pack loads, the hosts and the test tiers are RetroPlug's docs
-(https://github.com/tommitytom/RetroPlug, `spec/`); this repo is mounted there at `packages/mesen` and builds there or on
-its own against RetroPlug's pack SDK (README, How it builds).
+(https://github.com/tommitytom/RetroPlug, `spec/`); this repo is mounted there at `packages/mesen` and builds there or
+on its own against RetroPlug's pack SDK (README, How it builds).
 
 ## Workflow
 

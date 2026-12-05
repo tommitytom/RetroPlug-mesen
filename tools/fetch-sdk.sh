@@ -35,6 +35,11 @@ trap 'rm -rf "$work"' EXIT
 if [ -n "${RETROPLUG_SDK_ARCHIVE:-}" ]; then
 	archive="$RETROPLUG_SDK_ARCHIVE"
 else
+	if [ ! -f "$here/sdk.json" ]; then
+		echo "fetch-sdk: no sdk.json yet: set RETROPLUG_SDK_ARCHIVE to a RetroPlug build's" \
+			"build/sdk/retroplug-sdk-<platform>.tar.gz" >&2
+		exit 2
+	fi
 	repo="$(json "$here/sdk.json" repo)"
 	commit="$(json "$here/sdk.json" commit)"
 	run="$(gh run list -R "$repo" --workflow build.yml --commit "$commit" --status success --limit 1 \
@@ -48,6 +53,11 @@ else
 fi
 [ -f "$archive" ] || { echo "fetch-sdk: no archive at $archive" >&2; exit 1; }
 
+# Only a folder this script made (or an empty one) is replaced: a mistyped <out dir> must not lose anything.
+if [ -e "$out" ] && [ -n "$(ls -A "$out")" ] && [ ! -f "$out/retroplug-sdk.json" ]; then
+	echo "fetch-sdk: $out exists and is not an SDK folder; refusing to replace it" >&2
+	exit 2
+fi
 rm -rf "$out"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"

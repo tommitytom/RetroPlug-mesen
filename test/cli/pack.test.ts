@@ -19,12 +19,16 @@ test("the NES boots BlipToaster from the pack, and a channel 1 note drives pulse
   expect(apu!.pulse1.envelopeVolume).toBeGreaterThan(0);
 });
 
+// A ROM's sibling .sav is adopted by addSystem, so test/roms/smsggdj_v0_45.sav is load-bearing: without it each case
+// would write a fresh battery file into the repo.
 const SMS_GG = [["Master System", "test/roms/smsggdj_v0_45.sms"], ["Game Gear", "test/roms/smsggdj_v0_45.gg"]];
 for (const [name, rom] of SMS_GG) {
-  test(`the ${name} boots smsggdj from the pack and renders a second of audio`, () => {
+  test(`the ${name} boots smsggdj from the pack and runs a second of audio blocks`, () => {
     const s = bootSession();
     const id = s.project.systems.addSystem(rom);
     expect(id != null).toBe(true);
+    // smsggdj is silent on its own, so the PCM checks only hold the block's shape; a non-null id is the proof the
+    // pack booted it, since the SDK's CLI is built without Mesen.
     const pcm = s.audio.renderAudio(1000);
     s.project.systems.removeSystem(id!);
     expect(pcm.length).toBe(2 * 44100);

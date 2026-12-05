@@ -10,3 +10,5 @@
 *.sms   binary
 *.gg    binary
 *.sav   binary
+# The scripts run in Git Bash on Windows runners, whose checkout converts line endings (core.autocrlf).
+*.sh    text eol=lf

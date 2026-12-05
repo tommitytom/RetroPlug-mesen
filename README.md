@@ -20,11 +20,12 @@ pack.
 ## How it builds
 
 - **On its own**, against RetroPlug's pack SDK: `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins
-  (a RetroPlug CI run's artifact; needs `gh`, signed in, and Node), then `tools/ci.sh .retroplug-sdk build` builds the
+  (a RetroPlug CI run's artifact; needs `gh`, signed in, and Node; until `sdk.json` exists, or to use a local RetroPlug
+  build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then `tools/ci.sh .retroplug-sdk build` builds the
   pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs `retroplug-mesen-test` and the CLI tests in
   `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a C++20 compiler (on Windows, in the MSVC
-  environment, with Git Bash). `RETROPLUG_SDK_ARCHIVE=<file>` uses a local SDK archive instead, such as a RetroPlug
-  build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target).
+  environment, with Git Bash). The local archive is a RetroPlug build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its
+  `retroplug-sdk` target).
 - **Inside a RetroPlug checkout**, which mounts this repo at `packages/mesen`: RetroPlug's own build makes the pack at
   `build/packs/mesen/<version>/` and stages it beside the dev binaries; follow the
   [Building section of RetroPlug's README](https://github.com/tommitytom/RetroPlug#building). This repo's `workspace:*`
