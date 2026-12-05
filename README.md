@@ -11,10 +11,14 @@ pack.
 
 ## Test ROMs
 
-`test/roms/` holds the ROMs the CLI tests boot: the BlipToaster builds (`bliptoaster*.nes`, and `bliptoaster.dbg`, the
-hand-written label file their pinned addresses come from) carry BlipToaster's licence, and the smsggdj builds carry
-smsggdj's; neither is covered by this repo's `GPL-3.0-only`. Each is byte-identical to RetroPlug's
-`resources/roms/` copy.
+`test/roms/` holds the ROMs the CLI tests boot, each under its own licence, not this repo's `GPL-3.0-only`:
+
+- `bliptoaster*.nes` and `bliptoaster.dbg` (the hand-written label file the pinned addresses come from) are
+  BlipToaster's, MIT: `test/roms/LICENSE-bliptoaster`.
+- `smsggdj_v0_45.sms`, `.gg` and `.sav` are smsggdj's, MIT: `test/roms/LICENSE-smsggdj`.
+
+Each is byte-identical to RetroPlug's `resources/roms/` copy.
+
 A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads it from the folder a by-hand run names
 with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it; `tools/ci.sh` allows exactly those skips.
 

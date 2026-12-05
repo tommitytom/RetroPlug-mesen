@@ -2,7 +2,7 @@
 // NES core, driven through the CLI session + Timeline. Proves the spec/09 observe surface end-to-end: a
 // scheduled ch1 MIDI note sounds on pulse1 at ~C4, the CPU exposes a pc register, a side-effect-free peek
 // reads the $40F1 MIDI FIFO, and a whole RAM region reads back. (The pure Timeline.build ordering is in
-// the mock test/cli/timeline.test.ts.)
+// RetroPlug's mock test/cli/timeline.test.ts.)
 // Moved from RetroPlug's test-native/cli-observe.test.ts (part 3b).
 import { test, expect, skip, bootSession, Timeline, renderTimeline, MemoryRegion } from "retroplug-cli";
 import type { ApuState } from "retroplug-cli";

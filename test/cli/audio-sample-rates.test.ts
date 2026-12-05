@@ -5,7 +5,9 @@
 // speed - so this checks the rendered pitch against the emulator's own decoded frequency, which is
 // rate-independent ground truth.
 // Moved from RetroPlug's test-native/audio-sample-rates.test.ts (part 3b).
-import { test, expect, skip, bootSession, Timeline, renderTimeline, detectPitch, centsError, window } from "retroplug-cli";
+import {
+  test, expect, skip, bootSession, Timeline, renderTimeline, detectPitch, centsError, window,
+} from "retroplug-cli";
 import type { ApuState } from "retroplug-cli";
 
 const NES = "test/roms/bliptoaster.nes";

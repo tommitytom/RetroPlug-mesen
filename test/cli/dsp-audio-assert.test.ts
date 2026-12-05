@@ -1,6 +1,5 @@
-// F7 (cli/audio-assert.ts): the ergonomic assertions - assertInTune / assertPitchInTune throw only when out
-// of tune; spectralFingerprint is stable for identical audio and moves for different timbre; and the F1->F7
-// path (decoded Hz -> assertInTune) proves VRC6 A4 is in tune, the test that was missing when N163 shipped.
+// F7 (cli/audio-assert.ts): the F1->F7 path (decoded Hz -> assertInTune) proves VRC6 A4 is in tune, the test that was
+// missing when N163 shipped sharp. The synthetic assertion cases stay in RetroPlug.
 // Moved from RetroPlug's test-native/dsp-audio-assert.test.ts (part 3b).
 import { test, expect, skip, bootSession, Timeline, renderTimeline, assertInTune } from "retroplug-cli";
 import type { ExpansionAudioState } from "retroplug-cli";

@@ -1,6 +1,5 @@
-// F4 (cli/spectrogram.ts): the STFT locates a tone in time+frequency, the rendered image maps frequency to
-// the right rows (a tone row is brighter than an empty row), and the PNG path round-trips through the host's
-// native pngEncode/pngDecode.
+// F4 (cli/spectrogram.ts): the STFT of a real emulator-rendered 2A03 A440 shows the fundamental in a mid-note frame.
+// The synthetic image, PNG and silence cases stay in RetroPlug.
 // Moved from RetroPlug's test-native/dsp-spectrogram.test.ts (part 3b).
 import { test, expect, skip, bootSession, Timeline, renderTimeline, stft, toMono } from "retroplug-cli";
 

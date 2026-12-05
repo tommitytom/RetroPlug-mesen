@@ -1,8 +1,10 @@
-// F3 (cli/pitch.ts): detectPitch is accurate on synthesized harmonic tones AND on real emulator-rendered
-// 2A03 pulse, cross-checked against the white-box getApuState().pulse1.frequency (the emulator's own decoded
-// Hz). This is the black-box tuning path; where a decoded-Hz readout exists it is the better oracle.
+// F3 (cli/pitch.ts): detectPitch on real emulator-rendered 2A03 pulse, cross-checked against the white-box
+// getApuState().pulse1.frequency (the emulator's own decoded Hz). This is the black-box tuning path; where a decoded-Hz
+// readout exists it is the better oracle. The synthetic-tone cases stay in RetroPlug.
 // Moved from RetroPlug's test-native/dsp-pitch.test.ts (part 3b).
-import { test, expect, skip, bootSession, Timeline, renderTimeline, detectPitch, centsError, window } from "retroplug-cli";
+import {
+  test, expect, skip, bootSession, Timeline, renderTimeline, detectPitch, centsError, window,
+} from "retroplug-cli";
 import type { ApuState } from "retroplug-cli";
 
 const NES = "test/roms/bliptoaster.nes";

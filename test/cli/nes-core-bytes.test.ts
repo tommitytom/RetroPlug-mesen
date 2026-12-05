@@ -1,19 +1,18 @@
-// The NES→host back-channel, end to end: a 6502 instruction writing to $40F0 comes out of
+// The NES -> host back-channel, end to end: a 6502 instruction writing to $40F0 comes out of
 // `backend.drainCoreBytes(id)`, and a file placed on the emulated SD card comes back through
 // `CMD_F_FRD`. Both halves of what a ROM needs to stream data off the cartridge.
 //
 // It uses ROMs assembled here rather than a fixture, because the chain being proved is long - CPU write
-// → Mesen's memory manager → the Edio command parser → the FIFO role → the system → the debug RPC → TS -
-// and every link of it is RetroPlug's. A ROM that only sits in resources/ would prove the same thing but
+// -> Mesen's memory manager -> the Edio command parser -> the FIFO role -> the system -> the debug RPC -> TS -
+// and every link of it is RetroPlug's. A ROM that only sits in test/roms/ would prove the same thing but
 // couldn't be read alongside the assertion. There is deliberately no toolchain here: the programs are a
 // handful of LDA/STA pairs, so they are emitted directly.
 //
 // (The FIFO's own protocol semantics - framing, ack handshake, resp bytes - are covered without a CPU at
-// all in packages/native/test/audio/NesEverdriveFifo.test.cpp.)
+// all in native/test/NesEverdriveFifo.test.cpp.)
 // Moved from RetroPlug's test-native/nes-core-bytes.test.ts (part 3b); its Game Boy case stays there.
 import { test, expect, bootSession } from "retroplug-cli";
 import type { Session } from "retroplug-cli";
-
 
 const FIFO_DATA = 0x40f0;
 const REG_MSTAT = 0x40ff;
@@ -202,33 +201,35 @@ test("without sdRoot the same ROM finds nothing, wherever the process was starte
   const s0 = bootSession();
   // Written relative to the process's working directory - what "/" used to mean.
   expect(s0.backend.writeFile(path.slice(1), new Uint8Array(fileBytes))).toBeTruthy();
+  try {
+    const code = parkAfter([
+      ...edioCmd(CMD_F_FOPN),
+      ...pushByte(FA_READ),
+      ...pushByte(path.length),
+      ...pushByte(0x00),
+      ...Array.from(path, (c) => pushByte(c.charCodeAt(0))).flat(),
+      ...edioCmd(CMD_F_FRD),
+      ...pushByte(fileBytes.length),
+      ...pushByte(0x00),
+      ...pushByte(0x00),
+      ...pushByte(0x00),
+      ...edioCmd(CMD_USB_WR),
+      ...pushByte(0x01),
+      ...pushByte(0x00),
+      0xad, FIFO_DATA & 0xff, FIFO_DATA >> 8,
+      0x8d, FIFO_DATA & 0xff, FIFO_DATA >> 8,
+    ]);
 
-  const code = parkAfter([
-    ...edioCmd(CMD_F_FOPN),
-    ...pushByte(FA_READ),
-    ...pushByte(path.length),
-    ...pushByte(0x00),
-    ...Array.from(path, (c) => pushByte(c.charCodeAt(0))).flat(),
-    ...edioCmd(CMD_F_FRD),
-    ...pushByte(fileBytes.length),
-    ...pushByte(0x00),
-    ...pushByte(0x00),
-    ...pushByte(0x00),
-    ...edioCmd(CMD_USB_WR),
-    ...pushByte(0x01),
-    ...pushByte(0x00),
-    0xad, FIFO_DATA & 0xff, FIFO_DATA >> 8,
-    0x8d, FIFO_DATA & 0xff, FIFO_DATA >> 8,
-  ]);
+    const { s, id } = bootWith(nromRom(code), "rp-corebytes-nosd.nes");
+    s.audio.renderAudio(50);
 
-  const { s, id } = bootWith(nromRom(code), "rp-corebytes-nosd.nes");
-  s.audio.renderAudio(50);
+    // FAT_NO_FILE from the read, not the file's first byte.
+    expect(Array.from(s.backend.drainCoreBytes(id))).toEqual([0x04]);
 
-  // FAT_NO_FILE from the read, not the file's first byte.
-  expect(Array.from(s.backend.drainCoreBytes(id))).toEqual([0x04]);
-
-  s.project.systems.removeSystem(id);
-  s.backend.deleteFile(path.slice(1));
+    s.project.systems.removeSystem(id);
+  } finally {
+    s0.backend.deleteFile(path.slice(1));
+  }
 });
 
 // --- CMD_F_FRD_MEM: the MCU writes cartridge memory itself -------------------------------------
