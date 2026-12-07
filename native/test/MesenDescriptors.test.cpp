@@ -54,7 +54,8 @@ rp::testing::NodeRig mesenRig() {
 // on a stereo host pair.
 std::string knobbed(const char* type, const std::string& settings) {
     return R"({"nodes":[{"id":"sys","type":")" + std::string(type) + R"(","settings":{)" + settings + "}}," +
-           R"({"id":"out","type":"rp.host.audio-out","settings":{"buses":[2]}}],"wires":[{"from":"sys.mix","to":"out.out.1-2"}]})";
+           R"({"id":"out","type":"rp.host.audio-out","settings":{"buses":[2]}}],)"
+           R"("wires":[{"from":"sys.mix","to":"out.out.1-2"}]})";
 }
 
 std::string codes(const rp::graph::SetGraphResult& r) {
@@ -83,7 +84,8 @@ using rp::testing::settingsSchema;
 
 // Each param a registered type declares, as "<id> <type> <min>..<max> <default> <unit>".
 std::vector<std::string> declaredParams(rp::testing::NodeRig& rig, const char* type) {
-    const auto descriptor = rp::graph::parseJson(rig.registry.find(type)->type->descriptor(rig.registry.find(type)->type));
+    const auto* const nodeType = rig.registry.find(type)->type;
+    const auto descriptor = rp::graph::parseJson(nodeType->descriptor(nodeType));
     REQUIRE(descriptor);
     const auto params = descriptor->to_object()->get("params")->to_array();
     REQUIRE(params);
@@ -91,14 +93,13 @@ std::vector<std::string> declaredParams(rp::testing::NodeRig& rig, const char* t
     for (const auto& p : *params) {
         const auto o = *p.to_object();
         const auto num = [&](const char* key) { return rp::graph::jsNumber(*o.get(key)->to_double()); };
-        out.push_back(*o.get("id")->to_string() + " " + *o.get("type")->to_string() + " " + num("min") + ".." + num("max") +
-                      " " + num("default") + " " + *o.get("unit")->to_string());
+        out.push_back(*o.get("id")->to_string() + " " + *o.get("type")->to_string() + " " + num("min") + ".." +
+                      num("max") + " " + num("default") + " " + *o.get("unit")->to_string());
     }
     return out;
 }
 
 }  // namespace
-
 
 TEST_CASE("every Mesen node prepares statelessly, so setGraph never waits on a rebuild", "[mesen][settings]") {
     auto rig = mesenRig();
@@ -116,7 +117,7 @@ TEST_CASE("a Mesen node's enum knobs take the labels the TS enums spell, and its
     CHECK(labelsOf(knobSchema(nesSchema, "s5bNoise")) == tsValues("CARTRIDGE_ACCURACY_VALUES"));
     CHECK(labelsOf(knobSchema(nesSchema, "mmc5PhaseReset")) == tsValues("CARTRIDGE_ACCURACY_VALUES"));
     CHECK(*knobSchema(nesSchema, "removeSpriteLimit").get("type")->to_string() == "boolean");
-    CHECK(!tsValues("REGION_VALUES").empty());  // the reader found them
+    CHECK(tsValues("REGION_VALUES").size() == 5);  // the reader found them
     // A range's bounds, each its own allOf branch. (The numbers a role schema clamps are read from the console package
     // whose role declares the field.)
     const auto bounds = [](const rfl::Generic::Object& knob) {
@@ -186,7 +187,8 @@ TEST_CASE("a Mesen node's enum knobs take the labels the TS enums spell, and its
 
     // Anything else is refused with the document: another spelling, a number out of its range. Each refused document
     // names a system of its own, so no field is spelt twice.
-    for (const char* refused : {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)"}) {
+    for (const char* refused :
+         {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)"}) {
         INFO(refused);
         CHECK(codes(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 2, refused)))) == "settings-invalid");
     }

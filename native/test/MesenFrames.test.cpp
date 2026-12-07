@@ -63,7 +63,7 @@ std::vector<std::uint64_t> frameHashes(SystemBase& core, int blocks, std::uint32
 TEST_CASE("each console renders the frames it always has, bit for bit",
           "[mesen][video]") {
     // The video path this stage made reuse its buffers is held to the bytes it produced before the change: these are
-    // the frames four consoles publish over their first blocks, recorded at 903f2371 (the parent of the commit that
+    // the frames three consoles publish over their first blocks, recorded at 903f2371 (the parent of the commit that
     // made a frame's buffers reusable) and equal after it. Parity is audio plus integer state, so without this a
     // change to RenderedFrame, VideoDecoder or a PPU's frame plumbing would be read, not checked.
     SECTION("NES") {

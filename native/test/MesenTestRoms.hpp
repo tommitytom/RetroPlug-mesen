@@ -5,6 +5,8 @@
 //
 // The synthetic GBA ROM is a copy of the generator in RetroPlug's GraphDocs.hpp (romFor, for "rp.mesen.gba"), moved
 // here in part 3b-4. The factories are those of RetroPlug's SystemNode.test.cpp, moved with the cases that use them.
+//
+// Moved from RetroPlug's GraphDocs.hpp and SystemNode.test.cpp (part 3b-4).
 
 #include <algorithm>
 #include <cstdint>

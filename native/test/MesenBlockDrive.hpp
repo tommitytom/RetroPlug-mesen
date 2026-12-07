@@ -32,7 +32,6 @@ namespace mesentest {
 using rp::testing::info;
 using rp::testing::Lanes;
 
-
 // Host block sizes this file's other cases never run a core at, as parity/blocks-tiny.ts records the FL shapes: 1-frame
 // blocks between odd sizes, a small block, and the plan's maximum, the widest swing a block's buffers have to survive.
 constexpr std::array<std::uint32_t, 8> kRaggedBlocks = {33, 1, 222, 1, 7, 4096, 2, 8192};
@@ -188,7 +187,7 @@ inline std::uint64_t ramHash(SystemBase& core) {
 // Warm `core` through real blocks, then run every ragged size as a counted WHOLE block, the first block at each size
 // being the counted one. The warm run is deliberately below the ragged set's maximum, so the 8192-frame window is still
 // the first block at that size: a buffer that grew lazily at a new high-water mark would allocate there. ~4 k frames of
-// warm-up is several emulated frames' worth of Mesen's frame path and of SameBoy's own per-frame work, so what remains
+// warm-up is several emulated frames' worth of Mesen's frame path, so what remains
 // is steady state, and it is long enough that a control manager which registers a port of its own has done so. A
 // device's state capacity is its constructor's (`ClearState` keeps it), so no poll can be what sizes it.
 template <class Stage>
@@ -211,7 +210,7 @@ void checkWholeBlocksAreFree(SystemBase& core, const std::vector<float*>& lanes,
     }
 }
 
-// A core the Engine built publishes a whole savestate every 0.5 s of block frames (SystemBase's accumulator), and that
+// A core a host built publishes a whole savestate every 0.5 s of block frames (SystemBase's accumulator), and that
 // capture allocates, in Mesen's streaming serializer. Charge a whole interval uncounted, through the publish call
 // itself, so the capture happens HERE and not inside a counted window: every counted stretch below then stays under
 // the interval (24 k frames at this file's rate) and cannot reach it.
