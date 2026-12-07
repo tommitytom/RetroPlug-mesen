@@ -110,6 +110,7 @@ retroplug_add_test_binary(
              test/MesenCapabilities.test.cpp     # memory(), sram() and rom() against the core and the ROM file
              test/NesRerate.test.cpp             # a NES re-rated to 44.1 kHz renders what one built there renders
              test/MesenPackLicence.test.cpp      # the staged pack carries Mesen's GPL text
+             test/MesenRenderThreads.test.cpp    # a render on a reused or a parallel thread equals a direct run
     LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
