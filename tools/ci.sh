@@ -3,8 +3,8 @@
 # against the SDK's contract declarations, the pack, retroplug-mesen-test, and the CLI tests (test/cli) and the parity
 # groups (test/parity) on the SDK's retroplug-cli with the built pack on its pack path, and last the .rppack. With
 # MACOS_SIGN_IDENTITY set (the macOS CI leg, once the repository holds the signing secrets) the module is signed and
-# notarized by tools/sign-pack.sh after the build and before the tests, so the tested module is the signed one, and the
-# archive carries it. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
+# notarized by tools/sign-pack.sh after the build and before the CLI tests, so the tested module is the signed one, and
+# the archive carries it. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
 # RP_PARITY_REQUIRE_TARGET=1 (or RP_PARITY_UPDATE=1, a re-record) this script first refuses a pack built by another
 # compiler than the SDK's.
 # The repo's CI runs it on every pack platform against the SDK sdk.json pins, and RetroPlug's CI runs it against
@@ -75,6 +75,8 @@ version="$(json "$here/pack.json" version)"
 pack="$build/packs/mesen/$version"
 if [ "$platform" = macos-universal ] && [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
 	"$here/tools/sign-pack.sh" "$pack"
+	# The notary credentials are for the signing alone: the CLI tests and the parity run must not inherit them.
+	unset MACOS_NOTARY_APPLE_ID MACOS_NOTARY_PASSWORD MACOS_NOTARY_TEAM_ID
 fi
 
 # The CLI tests run from the repo's root (their ROM paths are relative to it), with the built version folder as their

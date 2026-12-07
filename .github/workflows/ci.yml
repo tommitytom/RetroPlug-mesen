@@ -97,7 +97,6 @@ jobs:
           MACOS_NOTARY_TEAM_ID: ${{ runner.os == 'macOS' && secrets.MACOS_NOTARY_TEAM_ID || '' }}
         run: tools/ci.sh .retroplug-sdk build-ci
 
-
       - name: Build and test (in the MSVC environment)
         if: runner.os == 'Windows'
         shell: cmd
