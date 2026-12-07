@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Builds and tests this pack on its own against a RetroPlug pack SDK (tools/fetch-sdk.sh): the TypeScript typecheck
-# against the SDK's contract declarations, the pack and its .rppack,
-# retroplug-mesen-test, and the CLI tests (test/cli) and the parity groups (test/parity) on the SDK's retroplug-cli with
-# the built pack on its pack path. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
+# against the SDK's contract declarations, the pack, retroplug-mesen-test, and the CLI tests (test/cli) and the parity
+# groups (test/parity) on the SDK's retroplug-cli with the built pack on its pack path, and last the .rppack. With
+# MACOS_SIGN_IDENTITY set (the macOS CI leg, once the repository holds the signing secrets) the module is signed and
+# notarized by tools/sign-pack.sh after the build and before the tests, so the tested module is the signed one, and the
+# archive carries it. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
 # RP_PARITY_REQUIRE_TARGET=1 (or RP_PARITY_UPDATE=1, a re-record) this script first refuses a pack built by another
 # compiler than the SDK's.
 # The repo's CI runs it on every pack platform against the SDK sdk.json pins, and RetroPlug's CI runs it against
@@ -47,7 +49,7 @@ args=(-S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DRetroPlugSDK
 if [ "$platform" = macos-universal ]; then args+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"); fi
 cmake "${args[@]}"
 jobs="${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)}"
-cmake --build "$build" --target retroplug-mesen-pack-archive retroplug-mesen-test -j "$jobs"
+cmake --build "$build" --target retroplug-mesen-pack retroplug-mesen-test -j "$jobs"
 
 exe=""
 if [ "$platform" = windows-x64 ]; then exe=".exe"; fi
@@ -69,9 +71,14 @@ fi
 
 "$build/bin/retroplug-mesen-test$exe"
 
+version="$(json "$here/pack.json" version)"
+pack="$build/packs/mesen/$version"
+if [ "$platform" = macos-universal ] && [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
+	"$here/tools/sign-pack.sh" "$pack"
+fi
+
 # The CLI tests run from the repo's root (their ROM paths are relative to it), with the built version folder as their
 # one pack and nothing of the user's: no packs beside the CLI, an empty installed-packs root, no settings.
-pack="$build/packs/mesen/$(json "$here/pack.json" version)"
 home="$build/cli-home"
 rm -rf "$home"
 mkdir -p "$home"
@@ -90,4 +97,7 @@ cli_test test/cli "$build/cli-test" \
 # environment, so the variable is set for this whole invocation rather than per file. gba needs nanoloop, which no
 # public repo carries, and skips both its cases.
 RETROPLUG_DETERMINISTIC=1 cli_test test/parity "$build/parity-test" --allow-skip gba=2
+
+# Last, so the archive holds what was tested (and signed).
+cmake "-DDIR=$pack" "-DOUT=$build/packs/mesen-$version.rppack" -P "$sdk/cmake/pack-archive.cmake"
 echo "ci: passed ($platform)"

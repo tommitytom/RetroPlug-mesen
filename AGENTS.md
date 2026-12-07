@@ -37,6 +37,9 @@ on its own against RetroPlug's pack SDK (README, How it builds).
   configure check refuses one that does.
 - **No heap ownership crosses the pack's boundary**: a virtual the pack implements returns no owning type and takes one
   only by const reference (RetroPlug's `[packs-boundary]` tests hold it).
+- **The six `MACOS_*` signing secrets are the user's, set in this repo's settings, and never echoed**: the macOS CI
+  leg signs and notarizes the module through `tools/sign-pack.sh` only when they are present, and builds an unsigned
+  pack (with a notice) when they are not.
 - **Comments never say "step N" or "Task N"**, wrap at 120 columns, and never use the em dash character.
 
 ## The tests

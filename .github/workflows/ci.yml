@@ -2,6 +2,9 @@
 # tools/ci.sh), keeping each platform's .rppack as an artifact. The SDK is an artifact of RetroPlug's build.yml run for
 # that commit; reading another repo's artifacts takes a token, this run's own by default, or RETROPLUG_SDK_TOKEN (a
 # read-only token for tommitytom/RetroPlug) if one is set.
+#
+# The macOS leg signs and notarizes the module when the repository holds the six MACOS_* secrets (the names RetroPlug's
+# release.yml uses), through tools/sign-pack.sh; without them it builds an unsigned pack and says so.
 name: ci
 
 on:
@@ -26,8 +29,11 @@ jobs:
           - { platform: macos-universal, runner: macos-15 }
           - { platform: windows-x64, runner: windows-2025-vs2026 }
     runs-on: ${{ matrix.runner }}
+    # Job-level env can read secrets (a step's `if:` cannot), so HAS_SIGNING is the only secret-derived value here: it
+    # gates the macOS steps, and each of them takes the secrets it uses as its own env, so no other leg sees one.
     env:
       GH_TOKEN: ${{ secrets.RETROPLUG_SDK_TOKEN || github.token }}
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -58,9 +64,39 @@ jobs:
         shell: bash
         run: tools/fetch-sdk.sh .retroplug-sdk ${{ matrix.platform }}
 
+      - name: Set up the signing keychain (macOS)
+        if: env.HAS_SIGNING == 'true' && runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+        run: |
+          set -eu
+          trap 'rm -f "$RUNNER_TEMP/cert.p12"' EXIT
+          KEYCHAIN="$RUNNER_TEMP/rp-signing.keychain-db"
+          KEYCHAIN_PWD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" \
+            -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PWD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+      - name: Note an unsigned build (macOS)
+        if: env.HAS_SIGNING != 'true' && runner.os == 'macOS'
+        run: echo "::notice::the MACOS_* signing secrets are not set; this pack is built unsigned"
+
       - name: Build and test
         if: runner.os != 'Windows'
+        env:
+          MACOS_SIGN_IDENTITY: ${{ runner.os == 'macOS' && secrets.MACOS_SIGN_IDENTITY || '' }}
+          MACOS_NOTARY_APPLE_ID: ${{ runner.os == 'macOS' && secrets.MACOS_NOTARY_APPLE_ID || '' }}
+          MACOS_NOTARY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MACOS_NOTARY_PASSWORD || '' }}
+          MACOS_NOTARY_TEAM_ID: ${{ runner.os == 'macOS' && secrets.MACOS_NOTARY_TEAM_ID || '' }}
         run: tools/ci.sh .retroplug-sdk build-ci
+
 
       - name: Build and test (in the MSVC environment)
         if: runner.os == 'Windows'
@@ -70,6 +106,10 @@ jobs:
           call "%VSINSTALL%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
           set "PATH=%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%VSINSTALL%\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja;%PATH%"
           "%ProgramFiles%\Git\bin\bash.exe" tools/ci.sh .retroplug-sdk build-ci
+
+      - name: Remove the signing keychain (macOS)
+        if: always() && env.HAS_SIGNING == 'true' && runner.os == 'macOS'
+        run: security delete-keychain "$RUNNER_TEMP/rp-signing.keychain-db" || true
 
       - uses: actions/upload-artifact@v7
         with:
