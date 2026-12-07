@@ -1,9 +1,9 @@
 // The Mesen nodes (rp.mesen.nes, .sms, .gba) held against their cores, through the SDK's node rig over this package
 // alone: a core run through its graph node must render exactly what an identical core renders driven directly through
 // prepareForBlock / stepIfBelowTarget / finishBlock into zeroed lanes, bit for bit, across block sizes (both power on
-// in the same state, the determinism object the binary links). So are the node's settings: each knob must reach the core
-// as the core's own setter, called directly at the start of the block of the plan that carries it, or at activation;
-// a document that omits one leaves the core as it was; a document naming a construct-time field's fallback builds the
+// in the same state, the determinism object the binary links). So are the node's settings: each knob must reach the
+// core as the core's own setter, called directly at the start of the block of the plan that carries it, or at
+// activation; a document that omits one leaves the core as it was; a document naming a construct-time field's fallback builds the
 // core a document naming none builds (the fallbacks read out of this package's TS); a refused document applies nothing.
 // Its params must reach the core before its first block and each change at the start of the block it lands in, clamped
 // to their ranges when a wire carries them. A node built from its ROM, savestate and battery resources renders what a
@@ -244,7 +244,7 @@ TEST_CASE("a NES node with its mix connected renders the mix even when the tap i
 TEST_CASE("a NES node refuses a document whose knob is out of its range or spelt another way, applying none of it",
           "[mesen][mesen-node][settings]") {
     // Anything but the labels and ranges the node declares is refused with the document, the core as it was. Each
-    // refused document names a system of its own, so no field is spelt twice.
+    // refused document names the live system, so a wrongly accepted one would change what is read back.
     auto rig = mesenRig();
     REQUIRE(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 1))).ok);
     run(rig);
@@ -254,7 +254,7 @@ TEST_CASE("a NES node refuses a document whose knob is out of its range or spelt
     for (const char* refused :
          {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)"}) {
         INFO(refused);
-        CHECK(codes(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 2, refused)))) == "settings-invalid");
+        CHECK(codes(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 1, refused)))) == "settings-invalid");
     }
     // A knob a refused document leaked would land at the next block, so one runs before the core is read again: what
     // the refusals left unapplied is what they must not have applied.

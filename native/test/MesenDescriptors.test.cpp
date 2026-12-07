@@ -160,14 +160,6 @@ TEST_CASE("a Mesen node's enum knobs take the labels the TS enums spell, and its
         INFO(type);
         CHECK(settingsSchema(rig, type).get("properties")->to_object()->size() == fields);
     }
-
-    // Anything else is refused with the document: another spelling, a number out of its range. Each refused document
-    // names a system of its own, so no field is spelt twice.
-    for (const char* refused :
-         {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)"}) {
-        INFO(refused);
-        CHECK(codes(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 2, refused)))) == "settings-invalid");
-    }
 }
 
 TEST_CASE("every Mesen node takes its gain as a param, and a NES its expansion volume", "[mesen][params]") {
