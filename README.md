@@ -76,15 +76,18 @@ process to prove it does not depend on the cases before it). The `gba` group nee
 
 - **On its own**, against RetroPlug's pack SDK: `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins
   (a RetroPlug CI run's artifact; needs `gh`, signed in, and Node; until `sdk.json` exists, or to use a local RetroPlug
-  build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then `tools/ci.sh .retroplug-sdk build` builds the
+  build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then `tools/ci.sh .retroplug-sdk build` typechecks `ts/` and `examples/`
+  against the SDK's contract declarations (`types/`, with the TypeScript the SDK installed), builds the
   pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs `retroplug-mesen-test` and the CLI tests in
   `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a C++20 compiler (on Windows, in the MSVC
   environment, with Git Bash). The local archive is a RetroPlug build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its
   `retroplug-sdk` target).
 - **Inside a RetroPlug checkout**, which mounts this repo at `packages/mesen`: RetroPlug's own build makes the pack at
   `build/packs/mesen/<version>/` and stages it beside the dev binaries; follow the
-  [Building section of RetroPlug's README](https://github.com/tommitytom/RetroPlug#building). This repo's `workspace:*`
-  dependencies resolve only there; the build on its own runs no package manager over them.
+  [Building section of RetroPlug's README](https://github.com/tommitytom/RetroPlug#building). `package.json` names the
+  `@retroplug/*` contracts it imports in `retroplug.requires` (`devRequires` for the tests); RetroPlug's `.pnpmfile.cjs`
+  links them as workspace packages there, and the build on its own runs no package manager over them (the SDK's
+  declarations stand in).
 
 ## Where it came from
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds and tests this pack on its own against a RetroPlug pack SDK (tools/fetch-sdk.sh): the pack and its .rppack,
+# Builds and tests this pack on its own against a RetroPlug pack SDK (tools/fetch-sdk.sh): the TypeScript typecheck
+# against the SDK's contract declarations, the pack and its .rppack,
 # retroplug-mesen-test, and the CLI tests (test/cli) and the parity groups (test/parity) on the SDK's retroplug-cli with
 # the built pack on its pack path. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
 # RP_PARITY_REQUIRE_TARGET=1 (or RP_PARITY_UPDATE=1, a re-record) this script first refuses a pack built by another
@@ -24,6 +25,23 @@ json() {
 [ -f "$sdk/retroplug-sdk.json" ] || { echo "ci: $sdk is not a RetroPlug SDK (no retroplug-sdk.json)" >&2; exit 2; }
 platform="$(json "$sdk/retroplug-sdk.json" platform)"
 echo "ci: RetroPlug SDK $platform at $(json "$sdk/retroplug-sdk.json" commit)"
+
+# The typecheck: the SDK's tsconfig extended over this repo's TypeScript, written into the build folder so nothing of
+# it is tracked (the tracked tsconfig.json is RetroPlug's in-tree one) and run with the TypeScript the SDK installed.
+# The tests (test/cli, test/parity) are not in it: they import the pack's own halves as pack:mesen/*, which the CLI
+# resolves at run time and no declaration names, and they run on the SDK's CLI below.
+if [ ! -f "$sdk/node_modules/typescript/bin/tsc" ]; then
+	echo "ci: $sdk has no TypeScript (run tools/fetch-sdk.sh)" >&2
+	exit 2
+fi
+# Written by node, which gets the paths in the platform's own form (Git bash's /d/a/... is not one on Windows) and
+# escapes them for JSON.
+node -e 'const [f, s, h] = process.argv.slice(1), p = require("path");
+require("fs").writeFileSync(f, JSON.stringify({ extends: p.join(s, "types/tsconfig.json"),
+  include: [p.join(h, "ts"), p.join(h, "examples")] }, null, 2));' \
+	"$build/tsconfig.json" "$sdk" "$here"
+node "$sdk/node_modules/typescript/bin/tsc" -p "$build/tsconfig.json"
+echo "ci: typecheck passed"
 
 args=(-S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DRetroPlugSDK_DIR=$sdk/cmake")
 if [ "$platform" = macos-universal ]; then args+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"); fi

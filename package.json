@@ -15,18 +15,14 @@
     "./enums": "./ts/enums.ts"
   },
   "dependencies": {
-    "@retroplug/core": "workspace:*",
-    "@retroplug/n8-wire": "workspace:*",
-    "@retroplug/node-sdk": "workspace:*",
-    "@retroplug/system": "workspace:*",
-    "@retroplug/ui": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@retroplug/testing": "workspace:*",
     "typescript": "^7.0.2"
   },
   "retroplug": {
+    "requires": ["@retroplug/core", "@retroplug/n8-wire", "@retroplug/node-sdk", "@retroplug/system", "@retroplug/ui"],
+    "devRequires": ["@retroplug/testing"],
     "app": "ts/app.ts",
     "ui": "ts/ui/index.ts",
     "consoles": "ts/consoles.ts",
