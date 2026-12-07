@@ -23,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "MesenBlockDrive.hpp"
+#include "MesenNodeRig.hpp"
 #include "MesenTestRoms.hpp"
 #include "graph/CanonicalJson.hpp"
 #include "graph/CountingAllocator.hpp"
@@ -38,31 +39,6 @@
 using namespace mesentest;
 
 namespace {
-
-// A rig over the Mesen package alone, its ROM table the fixtures each console boots.
-rp::testing::NodeRig mesenRig() {
-    return rp::testing::NodeRig(
-        kRate, 8192, {rp_mesen_package()}, [](const std::string& type) -> std::vector<std::uint8_t> {
-            if (type == "rp.mesen.nes") return readFile(RP_BLIPTOASTER_ROM_PATH);
-            if (type == "rp.mesen.sms") return readFile(RP_SMS_ROM_PATH);
-            if (type == "rp.mesen.gba") return syntheticGbaRom();
-            return {};
-        });
-}
-
-// A system node "sys" of `type`, its `settings` members (what rig.boot answers, the system and ROM included), its mix
-// on a stereo host pair.
-std::string knobbed(const char* type, const std::string& settings) {
-    return R"({"nodes":[{"id":"sys","type":")" + std::string(type) + R"(","settings":{)" + settings + "}}," +
-           R"({"id":"out","type":"rp.host.audio-out","settings":{"buses":[2]}}],)"
-           R"("wires":[{"from":"sys.mix","to":"out.out.1-2"}]})";
-}
-
-std::string codes(const rp::graph::SetGraphResult& r) {
-    std::string s;
-    for (const auto& e : r.errors) s += (s.empty() ? "" : ",") + e.code;
-    return s;
-}
 
 // The TS settings oracle (testing/SettingsOracle.hpp, the SDK's) over the sources the configure lists (this package's
 // ts/*.ts) and the package root their names resolve against.
