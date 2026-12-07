@@ -3,11 +3,12 @@
 // prepareForBlock / stepIfBelowTarget / finishBlock into zeroed lanes, bit for bit, across block sizes (both power on
 // in the same state, the determinism object the binary links). So are the node's settings: each knob must reach the
 // core as the core's own setter, called directly at the start of the block of the plan that carries it, or at
-// activation; a document that omits one leaves the core as it was; a document naming a construct-time field's fallback builds the
-// core a document naming none builds (the fallbacks read out of this package's TS); a refused document applies nothing.
-// Its params must reach the core before its first block and each change at the start of the block it lands in, clamped
-// to their ranges when a wire carries them. A node built from its ROM, savestate and battery resources renders what a
-// core built from the same bytes renders. The edits' allocations on the block thread are held against a control's.
+// activation; a document that omits one leaves the core as it was; a document naming a construct-time field's
+// fallback builds the core a document naming none builds (the fallbacks read out of this package's TS); a refused
+// document applies nothing. Its params must reach the core before its first block and each change at the start of the
+// block it lands in, clamped to their ranges when a wire carries them. A node built from its ROM, savestate and
+// battery resources renders what a core built from the same bytes renders. The edits' allocations on the block thread
+// are held against a control's.
 //
 // The GBA case needs a ROM no public repository carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIPs
 // without it.
