@@ -22,6 +22,10 @@ Each is byte-identical to RetroPlug's `resources/roms/` copy.
 A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads it from the folder a by-hand run names
 with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it.
 
+`retroplug-mesen-test`'s GBA cases read nanoloop from `RETROPLUG_RESOURCES_DIR` (`roms/nanoloop287d.gba` under it) and
+`SKIP` without it: they are the only Catch2 skips in that binary, so a run without the variable reports 8 skipped.
+A run with it (a by-hand run, `RETROPLUG_RESOURCES_DIR=<dir> build/bin/retroplug-mesen-test`) passes them.
+
 ## The CLI tests
 
 `test/cli` is the pack's own test folder: `tools/ci.sh` runs it on every platform with `retroplug-cli test test/cli

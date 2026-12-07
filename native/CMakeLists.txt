@@ -65,6 +65,30 @@ target_link_libraries(retroplug-mesen
 # patches for the block thread. Every case builds its core (or its role) directly, so this binary links no shell target;
 # the sender's half of the reliable link is the N8 pack's own test binary's. Run by `pnpm test:plugin`.
 # Its ROMs are this repo's own copies (test/roms/), so it builds the same in RetroPlug's checkout and on its own.
+#
+# It also holds the cases a Mesen node or core is the subject of, built directly or through the SDK's node rig: the
+# audio ring and the block thread's allocation promise, the tap, the ingress queues, the frames each console publishes,
+# the descriptors read against this package's TS (the settings oracle), the capabilities, the re-rate and the pack's
+# licence. The GBA cases need a ROM no public repo carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIP
+# without it.
+#
+# The TS the settings oracle reads: this package's own, globbed so a new file joins the list (written only when its
+# content changed, and read at run time, so it recompiles nothing). Test files stay out: an enum declared in one is a
+# fixture, not the label list a knob takes.
+get_filename_component(_rp_mesen_root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+file(GLOB_RECURSE _rp_mesen_settings_ts CONFIGURE_DEPENDS "${_rp_mesen_root}/ts/*.ts")
+set(_rp_mesen_settings_ts_sources "")
+foreach(_rp_mesen_ts_file IN LISTS _rp_mesen_settings_ts)
+    if(_rp_mesen_ts_file MATCHES "/ts/test/" OR _rp_mesen_ts_file MATCHES "\\.test\\.ts$")
+        continue()
+    endif()
+    list(APPEND _rp_mesen_settings_ts_sources "${_rp_mesen_ts_file}")
+endforeach()
+list(SORT _rp_mesen_settings_ts_sources)
+list(JOIN _rp_mesen_settings_ts_sources "\n" _rp_mesen_settings_ts_text)
+set(_rp_mesen_settings_ts_list "${CMAKE_CURRENT_BINARY_DIR}/settings-ts.txt")
+file(CONFIGURE OUTPUT "${_rp_mesen_settings_ts_list}" CONTENT "${_rp_mesen_settings_ts_text}\n")
+
 retroplug_add_test_binary(
     NAME     retroplug-mesen-test
     SOURCES  test/NesApuLatency.test.cpp         # runtime NES APU flush window (live apuLatencyMs knob)
@@ -78,11 +102,26 @@ retroplug_add_test_binary(
              test/MesenBlockOps.test.cpp         # the shared drain tail blanks a short ring
              test/MesenShared.test.cpp           # ClearState's empty state, and the notification dispatch's copy
              test/N8ReliableLink.test.cpp        # the emulated cart FIFO's side of the reliable link
+             test/MesenAudioRing.test.cpp        # the audio ring, the drains and the first block allocate nothing
+             test/NesTap.test.cpp                # the tap is a NES's capability, armed live and kept to one block
+             test/MesenIngress.test.cpp          # the ingress queues' bounds, the press queue and the stray byte
+             test/MesenFrames.test.cpp           # each console's published frames, by FNV-1a hash
+             test/MesenDescriptors.test.cpp      # the nodes' flags, schemas, ranges and the one expansion volume
+             test/MesenCapabilities.test.cpp     # memory(), sram() and rom() against the core and the ROM file
+             test/NesRerate.test.cpp             # a NES re-rated to 44.1 kHz renders what one built there renders
+             test/MesenPackLicence.test.cpp      # the staged pack carries Mesen's GPL text
     LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
+             retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
+             retroplug-testing-deterministic    # every core powers on in a fixed state (two identical agree)
     DEFS     RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
              RP_SMS_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.sms"
-             RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg")
+             RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg"
+             RP_SETTINGS_TS_LIST="${_rp_mesen_settings_ts_list}"  # the TS the settings oracle reads, written above
+             RP_SETTINGS_TS_ROOT="${_rp_mesen_root}"              # and the root its repo-relative names resolve against
+             RP_MESEN_PACK_DIR="${RP_PACKS_DIR}/mesen/0.1.0")     # the staged pack folder (MesenPackLicence)
+# Linking the determinism object turns RETROPLUG_DETERMINISTIC on for every file of the binary, the first eleven too.
+add_dependencies(retroplug-mesen-test retroplug-mesen-pack)  # the staged folder the licence case reads
 
 # --- retroplug-mesen-pack: the same entry built as a pack (cmake/packs.cmake), staged at build/packs/mesen/0.1.0/ from
 # ../pack.json. Built by name, or by what loads it: retroplug-packs-test boots a NES through it and holds its PCM to
