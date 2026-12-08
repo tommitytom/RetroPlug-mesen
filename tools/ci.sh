@@ -12,6 +12,8 @@
 #
 #   tools/ci.sh <sdk dir> <build dir>
 #
+# RETROPLUG_MESEN_LTO=1 in the environment builds the core with LTO (a release's build; default off).
+#
 # Needs CMake 3.27+, Ninja, a C++20 compiler (in the MSVC environment on Windows) and Node.
 set -euo pipefail
 
@@ -47,6 +49,9 @@ echo "ci: typecheck passed"
 
 args=(-S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DRetroPlugSDK_DIR=$sdk/cmake")
 if [ "$platform" = macos-universal ]; then args+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"); fi
+# A release's pack build (a tag, or the workflow's dry run) sets RETROPLUG_MESEN_LTO=1: the core is LTO'd (about 10%
+# faster on the handhelds, much slower links), which the dev loop and ordinary CI leave off.
+if [ "${RETROPLUG_MESEN_LTO:-0}" = 1 ]; then args+=("-DRETROPLUG_MESEN_LTO=ON"); fi
 cmake "${args[@]}"
 jobs="${NUMBER_OF_PROCESSORS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)}"
 cmake --build "$build" --target retroplug-mesen-pack retroplug-mesen-test -j "$jobs"

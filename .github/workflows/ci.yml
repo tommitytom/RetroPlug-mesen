@@ -3,15 +3,26 @@
 # that commit; reading another repo's artifacts takes a token, this run's own by default, or RETROPLUG_SDK_TOKEN (a
 # read-only token for tommitytom/RetroPlug) if one is set.
 #
+# A release is this workflow on a v<version> tag: every leg checks the tag against pack.json's version, builds with LTO
+# and the macOS leg must sign; the final release job renames the four packs mesen-<version>-<platform>.rppack and makes
+# the GitHub release. A workflow_dispatch with dry_run builds and checks the same way and uploads the renamed set as the
+# mesen-release-dry-run artifact instead, creating no release.
+#
 # The macOS leg signs and notarizes the module when the repository holds the six MACOS_* secrets (the names RetroPlug's
 # release.yml uses), through tools/sign-pack.sh; without them it builds an unsigned pack and says so.
 name: ci
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build as a release would (LTO, signing required) and upload the renamed packs; create no release
+        type: boolean
+        default: false
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -34,12 +45,31 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.RETROPLUG_SDK_TOKEN || github.token }}
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      # A release's build (a tag, or a dry run) is LTO; tools/ci.sh reads this.
+      RETROPLUG_MESEN_LTO: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.dry_run) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+
+      - name: Check the tag against the pack's version
+        shell: bash
+        run: |
+          version="$(node -p 'require("./pack.json").version')"
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "::error::the tag ${GITHUB_REF_NAME} is not v$version (pack.json's version)"
+            exit 1
+          fi
+          echo "pack version $version (ref ${GITHUB_REF}, LTO ${RETROPLUG_MESEN_LTO})"
+          echo "pack version $version, LTO ${RETROPLUG_MESEN_LTO}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Refuse an unsigned release build (macOS)
+        if: runner.os == 'macOS' && env.HAS_SIGNING != 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.dry_run)
+        run: |
+          echo "::error::a release build needs the MACOS_* signing secrets, and they are not set"
+          exit 1
 
       - name: Install build tools (Linux; libasound and libffi for the CLI)
         if: runner.os == 'Linux'
@@ -114,4 +144,73 @@ jobs:
         with:
           name: mesen-pack-${{ matrix.platform }}
           path: build-ci/packs/*.rppack
+          if-no-files-found: error
+
+  # The release: only on a tag or a dry run, after every leg. It holds no signing secret; its token is this run's own.
+  release:
+    needs: pack
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.dry_run
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mesen-pack-*
+          path: packs-in
+
+      - name: Name the packs and write the notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version pack.json)"
+          if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
+            echo "::error::the tag ${GITHUB_REF_NAME} is not v$version (pack.json's version)"
+            exit 1
+          fi
+          [ "$(find packs-in -mindepth 1 -maxdepth 1 -type d | wc -l)" = 4 ] || { echo "::error::expected four artifacts" >&2; exit 1; }
+          [ "$(find packs-in -name '*.rppack' | wc -l)" = 4 ] || { echo "::error::expected four .rppack files" >&2; exit 1; }
+          mkdir out
+          for platform in linux-x64 linux-arm64 macos-universal windows-x64; do
+            dir="packs-in/mesen-pack-$platform"
+            [ "$(find "$dir" -name '*.rppack' | wc -l)" = 1 ] || { echo "::error::$dir needs exactly one .rppack" >&2; exit 1; }
+            cp "$(find "$dir" -name '*.rppack')" "out/mesen-$version-$platform.rppack"
+          done
+          api="$(unzip -p "out/mesen-$version-linux-x64.rppack" pack.json | jq -r .apiLevel)"
+          sdk="$(jq -r .commit sdk.json)"
+          {
+            echo "Mesen $version: the NES, GBA, SMS and Game Gear consoles as a RetroPlug pack."
+            echo
+            echo "- Licence: GPL-3.0-only"
+            echo "- RetroPlug API level: $api"
+            echo "- Built against the RetroPlug SDK at commit \`$sdk\`"
+            echo
+            echo "SHA-256:"
+            echo
+            echo '```'
+            (cd out && sha256sum mesen-*.rppack)
+            echo '```'
+          } > notes.md
+          cat notes.md
+
+      - name: Create the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          version="$(jq -r .version pack.json)"
+          gh release create "v$version" out/mesen-*.rppack --verify-tag --repo tommitytom/RetroPlug-mesen \
+            --title "Mesen $version" --notes-file notes.md
+
+      - name: Keep the dry run's files
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: mesen-release-dry-run
+          path: |
+            out/mesen-*.rppack
+            notes.md
           if-no-files-found: error
