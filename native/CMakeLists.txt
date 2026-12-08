@@ -121,12 +121,13 @@ retroplug_add_test_binary(
              RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg"
              RP_SETTINGS_TS_LIST="${_rp_mesen_settings_ts_list}"  # the TS the settings oracle reads, written above
              RP_SETTINGS_TS_ROOT="${_rp_mesen_root}"              # and the root its repo-relative names resolve against
-             RP_MESEN_PACK_DIR="${RP_PACKS_DIR}/mesen/0.1.0")     # the staged pack folder (MesenPackLicence)
+             RP_MESEN_PACK_DIR="$<TARGET_PROPERTY:retroplug-mesen-pack,RP_PACK_DIR>")  # MesenPackLicence reads it
 # Linking the determinism object turns RETROPLUG_DETERMINISTIC on for every file of the binary, the first eleven too.
 add_dependencies(retroplug-mesen-test retroplug-mesen-pack)  # the staged folder the licence case reads
 
-# --- retroplug-mesen-pack: the same entry built as a pack (cmake/packs.cmake), staged at build/packs/mesen/0.1.0/ from
-# ../pack.json. Built by name, or by what loads it: retroplug-packs-test boots a NES through it and holds its PCM to
-# this package's static build. The pack carries its native module and its app, consoles and ui halves
-# (docs/downloadable-packs-m5b-plan.md): the folder's pack.json is written by the halves build, not at configure.
+# --- retroplug-mesen-pack: the same entry built as a pack (cmake/packs.cmake), staged at
+# build/packs/mesen/<version>/ from ../pack.json. Built by name, or by what loads it: retroplug-packs-test boots a NES
+# through it and holds its PCM to this package's static build. The pack carries its native module and its app,
+# consoles and ui halves (docs/downloadable-packs-m5b-plan.md): the folder's pack.json is written by the halves
+# build, not at configure.
 retroplug_pack(mesen TS_HALVES)

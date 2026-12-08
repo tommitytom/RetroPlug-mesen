@@ -64,11 +64,11 @@ process to prove it does not depend on the cases before it). The `gba` group nee
 
 ## Cutting a release
 
-A release is `.github/workflows/ci.yml` on a `v<version>` tag: bump `version` in `pack.json`, merge to `main`, tag
-`v<version>` on `main` and push the tag. Every leg checks the tag against `pack.json`, builds with LTO and the macOS
-leg must sign; the `release` job then publishes `mesen-<version>-<platform>.rppack` for the four platforms, with the
-licence, RetroPlug API level, SDK commit and SHA-256s in the notes. A manual run of `ci.yml` with `dry_run` does all
-of it but the release, and uploads the renamed files as the `mesen-release-dry-run` artifact.
+A release is `.github/workflows/ci.yml` on a `v<version>` tag: bump `version` in `pack.json` and `package.json`, merge
+to `main`, tag `v<version>` on `main` and push the tag. Every leg checks the tag against `pack.json`, builds with LTO
+and the macOS leg must sign; the `release` job then publishes `mesen-<version>-<platform>.rppack` for the four
+platforms, with the licence, RetroPlug API level, SDK commit and SHA-256s in the notes. A manual run of `ci.yml` with
+`dry_run` does all of it but the release, and uploads the renamed files as the `mesen-release-dry-run` artifact.
 
 ## Layout
 
