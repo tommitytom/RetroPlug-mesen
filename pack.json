@@ -13,6 +13,13 @@
     "nodeTypes": ["rp.mesen.nes", "rp.mesen.gba", "rp.mesen.sms"],
     "roles": ["mesen"]
   },
+  "romRules": [
+    { "platform": "nes", "extensions": [".nes"], "bytes": [{ "at": 0, "hex": "4e45531a" }] },
+    { "platform": "gba", "extensions": [".gba"],
+      "bytes": [{ "at": 4, "hex": "24ffae51699aa2213d84820a84e409ad11248b98c0817f21a352be199309ce20" }] },
+    { "platform": "sms", "extensions": [".sms"] },
+    { "platform": "gg", "extensions": [".gg"] }
+  ],
   "halves": {
     "native": "rp-mesen"
   }
