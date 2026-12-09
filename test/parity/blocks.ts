@@ -57,7 +57,7 @@ function blockCase(system: BlockSystem, sr: number, split: string, blocks: Block
     default:
       return {
         ...base,
-        setup: (rig) => void smsggdj(rig, system, false),
+        setup: (rig) => void smsggdj(rig, system),
         segments: [...smsStart(sr, blocks), { blocks: blocks(frames(sr, 600)) }],
       };
   }

@@ -3,7 +3,7 @@
 // the same scene can be rendered in any host block size.
 // Moved from RetroPlug's test-native/parity/scenes.ts (part 3b), with the scenes the Mesen groups use.
 import type { Rig, Segment } from "./rig.js";
-import { buildSmsMetronomeSav, pokeMetronomeIntoWram, SMS_SYNC_IN24, SMS_SYNC_OFF, WRAM_BASE } from "./smsSyncSong.js";
+import { buildSmsMetronomeSav, pokeMetronomeIntoWram, SMS_SYNC_OFF, WRAM_BASE } from "./smsSyncSong.js";
 
 export const ROMS = {
   bliptoaster: "test/roms/bliptoaster.nes",
@@ -48,14 +48,12 @@ export const SMS_BOOT_MS = 3000;
 const PAUSE = 7;
 
 /** smsggdj as a new system, its battery seeding the options block (the SYNC mode). The cart does not
- *  autoload a song (smsSyncSong.ts has why), so `smsStart` pokes it in. With `sync` off the song free-runs;
- *  with it on (IN24) it waits for the host transport, which sms-sync turns into its clock. */
-export function smsggdj(rig: Rig, machine: "sms" | "gg", sync: boolean): number {
+ *  autoload a song (smsSyncSong.ts has why), so `smsStart` pokes it in. The SYNC mode is off, so the song free-runs. */
+export function smsggdj(rig: Rig, machine: "sms" | "gg"): number {
   const rom = rig.rom(machine === "sms" ? ROMS.sms : ROMS.gg);
-  rig.writeFile(rom.replace(/\.[^./]+$/, ".sav"), buildSmsMetronomeSav(sync ? SMS_SYNC_IN24 : SMS_SYNC_OFF));
+  rig.writeFile(rom.replace(/\.[^./]+$/, ".sav"), buildSmsMetronomeSav(SMS_SYNC_OFF));
   const id = rig.project.systems.addSystem(rom);
   if (id == null) throw new Error(`smsggdj (${machine}) did not build`);
-  if (sync) rig.project.systems.setRoleConfig(id, "sms-sync", { machine });
   return id;
 }
 

@@ -44,7 +44,7 @@ test("two smsggdj plays render identical audio", () => {
   const rig = new Rig();
   const play = (): CaseDigest => {
     rig.reset(44100);
-    smsggdj(rig, "sms", false);
+    smsggdj(rig, "sms");
     const blocks = (n: number) => even(n, 1024);
     const segments = [];
     for (const seg of [...smsStart(44100, blocks), { blocks: blocks(frames(44100, 1000)) }]) {
