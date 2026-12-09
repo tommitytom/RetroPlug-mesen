@@ -114,7 +114,7 @@ test("an SMS FM edit reaches the core with no Reset: an FM song goes silent", ()
   const block = fmSong();
   const sav = buildSmdj4Sav(block, buildConfigBlock(SMS_SYNC_OFF, 1)); // the cart's own FM option on
   const id = project.systems.adopt(
-    { romPath: rom, roles: [{ kind: "mesen", config: { enableFm: true } }, { kind: "sms-sync", config: { machine: "sms" } }] },
+    { romPath: rom, roles: [{ kind: "mesen", config: { enableFm: true } }] },
     { sramBytes: sav },
   )!;
   const play = (system: number): number => {
