@@ -64,7 +64,5 @@ on its own against RetroPlug's pack SDK (README, How it builds).
   that RetroPlug change; the RetroPlug change points `packages/mesen` at the branch commit, so its `mesen-downstream`
   job proves the new goldens against its own SDK; and once RetroPlug's run is green, the branch bumps `sdk.json` to
   that RetroPlug commit and merges to `main`. `main` never holds a golden no green RetroPlug run has proved.
-- **The goldens depend on the part 6 packages' roles through the SDK's CLI**: its `retroplug-cli` is built from
-  RetroPlug's `desktop` product, which links `bliptoaster`, `smsggdj` and `risa`, so `bliptoaster.nes` gets
-  BlipToaster's roles and the `nes-n8-midi` role and an smsggdj ROM gets `sms-sync`. When part 6 takes those packages
-  out of `desktop`, the goldens that ride their roles are re-recorded, as a real change, by the rule above.
+- **The goldens ride Mesen alone**: the SDK's CLI links no cart (RetroPlug's part 6). A cart repo's goldens ride this
+  pack, so a change here that moves audio is re-recorded there too.

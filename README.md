@@ -43,8 +43,8 @@ The rules for a test here: it imports only the SDK (`from "retroplug-cli"`, and 
 the folder is flat, with a helper beside the tests, and a relative import spells `.js`; ROMs are `test/roms/<file>`
 (the CLI tests run from this repo's root); a scratch file goes under `s.backend.configDir()`; and a battery cart (an
 smsggdj ROM, which has a sibling `.sav`, or a battery NES) is copied with its `.sav` to `configDir()` and booted
-from the copy, since a rebuild flushes into the sibling. The roles of RetroPlug's part 6 packages (`sms-sync`,
-`bliptoaster`, `nes-n8-midi`) come from the SDK's CLI, not from this repo.
+from the copy, since a rebuild flushes into the sibling. The roles these tests see are Mesen's and n8's
+(`nes-n8-midi`), from the SDK's CLI; the cart packages' roles are their own repos' since RetroPlug's part 6.
 
 ## The parity tests
 
