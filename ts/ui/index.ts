@@ -83,7 +83,7 @@ export const MESEN_ROWS: readonly RoleRow[] = [
  *  default window size with the prefix. */
 const SD_LABEL_MAX = 38;
 
-/** The folder the emulated N8's SD card maps to, as the mesen role holds it ("" = the per-process scratch card). */
+/** The folder the emulated N8's SD card maps to, as the mesen role holds it ("" = the core's own scratch card, a fresh one per build). */
 export function sdRootOf(sys: SystemInfo): string {
   const root = findRole(sys.roles, "mesen")?.config.sdRoot;
   return typeof root === "string" ? root : "";
