@@ -101,6 +101,9 @@ public:
     rp::MemoryCapability* memory() override { return &memoryCap_; }
     rp::SramCapability*   sram() override { return &sramCap_; }
     rp::RomCapability*    rom() override { return &romCap_; }
+    // The emulated SD card: the folder the N8 FIFO's card maps to, served as rp.system.storage/1.
+    void storageRootInto(rp::ByteSink out) const override;
+    const char* storageLabel() const override { return "SD Card"; }
 
     // -- CPU state (SystemBase virtuals) -------------------------------------
     //

@@ -475,6 +475,12 @@ CoreTransportStats MesenNesSystem::coreTransportStats() {
     return out;
 }
 
+void MesenNesSystem::storageRootInto(rp::ByteSink out) const {
+    if (!n8Role_) return;
+    const std::u8string u = n8Role_->cardRoot().u8string();
+    out(reinterpret_cast<const std::uint8_t*>(u.data()), u.size());
+}
+
 void MesenNesSystem::coreCountersInto(rp::Sink<CoreCounter> out) const {
     if (!n8Role_) return;
     const auto bus = n8Role_->busCounters();

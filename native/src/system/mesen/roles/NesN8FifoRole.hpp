@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
@@ -47,6 +48,9 @@ public:
     // Point the emulated SD card at a host directory ("/" on the card). Set at activate from the
     // "mesen" role's `sdRoot`; empty means a scratch dir private to this FIFO (see NesEverdriveFifo).
     void setSdRoot(const std::string& root) { fifo_.setSdRoot(root); }
+
+    // The folder the emulated card maps to: the one set, or this FIFO's scratch directory (takes the FIFO's mutex).
+    std::filesystem::path cardRoot() { return fifo_.cardRoot(); }
 
     // Where a CMD_F_FRD_MEM DMA lands. MesenNesSystem installs one at activate mapping the N8's PI
     // bus onto the core's cartridge memory; without it every DMA reports an Edio error.
