@@ -97,7 +97,7 @@ retroplug_add_test_binary(
              test/NesStems.test.cpp              # NES stereo-mod pins re-sum to the mix (spec/10 step 5)
              test/NesTeardown.test.cpp           # the NES twin of SMS's construct/destruct guard
              test/NesStorage.test.cpp            # the NES's emulated SD card is its storage (folder and label)
-             test/SmsAudio.test.cpp            # SMS/GG boot, visible geometry, non-silent PSG, teardown survival
+             test/SmsAudio.test.cpp              # SMS/GG boot, visible geometry, non-silent PSG, teardown survival
              test/GbaFirmware.test.cpp           # each GBA system loads ITS bios, not whichever landed last
              test/GbaAudio.test.cpp              # the GBA block triad terminates and fills a block
              test/MesenBlockOps.test.cpp         # the shared drain tail blanks a short ring

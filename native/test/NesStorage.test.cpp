@@ -41,6 +41,7 @@ TEST_CASE("an NES reports its SD card's folder and label; a picked folder is the
     cfg.romPath = RP_BLIPTOASTER_ROM_PATH;
     cfg.sdRoot = picked.string();
     auto sys = std::make_unique<MesenNesSystem>(1, cfg, readRom());
+    CHECK(sys->storageRoot().empty());  // not activated: no N8 FIFO role yet, so no storage
     sys->onActivate(kSampleRate);
     CHECK(sys->storageRoot() == picked.string());
     CHECK(std::string(sys->storageLabel()) == "SD Card");
