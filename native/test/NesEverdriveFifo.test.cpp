@@ -974,6 +974,54 @@ TEST_CASE("a transfer with no clock source holds no bus, so nothing is counted",
     CHECK(fifo.busCounters().dmcFetchesDuringDma == 0);
 }
 
+TEST_CASE("the bus switch fires true once at an exec and false when the window closes, and is never left on",
+          "[audio][nes][fifo][dma][bus]") {
+    ScratchCard card;
+    card.put("clip.bin", pattern(8192));
+    FakeCart cart;
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card.root);
+    fifo.setCartWriter(cart.writer());
+    std::vector<bool> calls;
+    fifo.setBusSwitch([&calls](bool held) { calls.push_back(held); });
+
+    // No clock source: an instant transfer opens no window, so the switch is never called.
+    openForRead(fifo, "/clip.bin");
+    writeDmaRequest(fifo, PI_CHR_RAM, 512);
+    CHECK(calls.empty());
+
+    std::uint64_t cycles = 0;
+    fifo.setCartClock([&cycles] { return cycles; }, PAL_CLOCK_HZ);
+    const auto window = static_cast<std::uint64_t>(
+        8192.0 / rp::DMA_BYTES_PER_SECOND * static_cast<double>(PAL_CLOCK_HZ));
+
+    // The exec opens the window: true once. A second exec inside the open window calls nothing more.
+    writeDmaRequest(fifo, PI_CHR_RAM, 8192);
+    REQUIRE(calls.size() == 1);
+    CHECK(calls[0] == true);
+    writeDmaRequest(fifo, PI_CHR_RAM, 8192);
+    CHECK(calls.size() == 1);
+
+    // The $40FF read after the deadline closes it.
+    cycles = 1;
+    fifo.ReadRam(REG_MSTAT);
+    CHECK(calls.size() == 1);  // still inside the window
+    cycles = window * 2;
+    fifo.ReadRam(REG_MSTAT);
+    REQUIRE(calls.size() == 2);
+    CHECK(calls[1] == false);
+
+    // A dropped handshake inside an open window closes it too, and a second drop calls nothing.
+    writeDmaRequest(fifo, PI_CHR_RAM, 8192);
+    REQUIRE(calls.size() == 3);
+    CHECK(calls[2] == true);
+    fifo.clearDmaHandshake();
+    REQUIRE(calls.size() == 4);
+    CHECK(calls[3] == false);
+    fifo.clearDmaHandshake();
+    CHECK(calls.size() == 4);
+}
+
 TEST_CASE("the modelled wait costs the ROM about as many spins as the console measured", "[audio][nes][fifo][dma]") {
     // The measurement this is calibrated against: a real N8 Pro moved 8192 bytes in 165 and 172
     // passes of this loop, over two boots. Drive the transcribed loop with a clock that advances the

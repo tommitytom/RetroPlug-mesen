@@ -372,6 +372,9 @@ void MesenNesSystem::setRegion(std::uint32_t region) {
             console->UpdateRegion(/*forceUpdate=*/true);
         }
         emu_->Reset();   // re-runs the ROM from the reset vector, now under the new timing
+        // The reset restarts the CPU's cycle count, so a DMA window opened before it would stay open (and the bus
+        // hook installed) until the new clock caught up. This runs on the block thread, the core's own.
+        if (n8Role_) n8Role_->clearDmaHandshake();
     }
 }
 

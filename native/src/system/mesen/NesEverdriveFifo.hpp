@@ -503,7 +503,8 @@ namespace rp {
 		// wait-time deadline. Called wherever the ROM restarts (core reset, savestate load) - a
 		// staged DMA that outlived a reset would swallow the rebooted ROM's next $40F0 write as an
 		// exec trigger. Deliberately NOT part of flushAll, whose contract is a barrier in the
-		// host->NES byte direction only.
+		// host->NES byte direction only. It closes the bus window through the bus switch, which writes the core's hook
+		// pointers: the caller must be on the thread that runs the core, or run before the core does.
 		void clearDmaHandshake() {
 			std::lock_guard<std::mutex> lock(_mutex);
 			_dmaStaged = false;
