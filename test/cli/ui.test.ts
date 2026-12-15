@@ -54,3 +54,34 @@ test("only the NES descriptor declares splits.pins; the SMS, GG and GBA descript
     expect(descriptor!.splits?.pins === undefined, `${platform} declares no splits.pins`).toBe(true);
   }
 });
+
+test("the SD card rows pick a folder for the NES's emulated card, and put the scratch card back", async () => {
+  const { SD_CARD_MENU, sdRootOf } = await import("pack:mesen/ui");
+  const calls: { id: number; kind: string; patch: unknown }[] = [];
+  let browsed: { directory?: boolean; startDir?: string } | null = null;
+  const host = {
+    dialogs: { browse: async (opts: { directory?: boolean; startDir?: string }) => ((browsed = opts), "/cards/new") },
+    systems: { setRoleConfig: (id: number, kind: string, patch: unknown) => void calls.push({ id, kind, patch }) },
+  } as never;
+  const sys = (sdRoot: string) =>
+    ({ id: 7, platform: "nes", roles: [{ kind: "mesen", config: { sdRoot } }] }) as never;
+  expect(sdRootOf(sys("/cards/a"))).toBe("/cards/a");
+
+  const scratch = SD_CARD_MENU.build(host, sys(""), {} as never);
+  expect(scratch.map((i: { id: string }) => i.id)).toEqual(["sys-nes-sdroot"]);
+  expect(scratch[0].label).toBe("SD Card: Scratch");
+  scratch[0].onSelect!();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(browsed!.directory).toBe(true);
+  expect(calls).toEqual([{ id: 7, kind: "mesen", patch: { sdRoot: "/cards/new" } }]);
+
+  const picked = SD_CARD_MENU.build(host, sys("/cards/a"), {} as never);
+  expect(picked.map((i: { id: string }) => i.id)).toEqual(["sys-nes-sdroot", "sys-nes-sdroot-clear"]);
+  expect(picked[0].label).toBe("SD Card: /cards/a");
+  picked[1].onSelect!();
+  expect(calls[1]).toEqual({ id: 7, kind: "mesen", patch: { sdRoot: "" } });
+
+  const gba = { id: 8, platform: "gba", roles: [{ kind: "mesen", config: {} }] } as never;
+  expect(SD_CARD_MENU.build(host, gba, {} as never)).toEqual([]);
+});
