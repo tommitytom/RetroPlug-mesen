@@ -84,4 +84,7 @@ test("the SD card rows pick a folder for the NES's emulated card, and put the sc
 
   const gba = { id: 8, platform: "gba", roles: [{ kind: "mesen", config: {} }] } as never;
   expect(SD_CARD_MENU.build(host, gba, {} as never)).toEqual([]);
+  // An NES system with no mesen role (a hand-edited project) has nothing for the rows to edit.
+  const bare = { id: 9, platform: "nes", roles: [] } as never;
+  expect(SD_CARD_MENU.build(host, bare, {} as never)).toEqual([]);
 });

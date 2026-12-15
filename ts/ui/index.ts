@@ -114,7 +114,8 @@ export function sdCardRows(host: UiHost, sys: SystemInfo): MenuItem[] {
 
 export const SD_CARD_MENU: MenuBuilder = {
   placement: "system.settings",
-  build: (host, sys) => (sys !== null && sys.platform === "nes" ? sdCardRows(host, sys) : []),
+  build: (host, sys) =>
+    sys !== null && sys.platform === "nes" && findRole(sys.roles, "mesen") ? sdCardRows(host, sys) : [],
 };
 
 export default defineUi({ rows: MESEN_ROWS, menus: [SD_CARD_MENU] });
