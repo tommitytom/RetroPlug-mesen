@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <random>
 #include <system_error>
+#include "util/ProcessId.hpp"
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -1094,38 +1095,85 @@ namespace rp {
 		// directory.
 		const std::filesystem::path& defaultSdRoot() const { return _defaultSdRoot; }
 
+		// The name is `retroplug-sd-<pid>-<random>`: the pid is what lets a later FIFO sweep the cards a killed
+		// process left (sweepScratchCards), the random part is what makes the name unpredictable. When the
+		// temp directory cannot be found, or no folder can be made, the answer is an EMPTY path, an empty card:
+		// every path of it is refused (toHostPath) rather than falling back to the working directory.
 		static std::filesystem::path makeDefaultSdRoot() {
 			std::error_code ec;
-			std::filesystem::path base = std::filesystem::temp_directory_path(ec);
+			const std::filesystem::path base = std::filesystem::temp_directory_path(ec);
+			if (ec || base.empty()) return {};
+			sweepScratchCards(base);
 			std::random_device rd;
-			std::filesystem::path last;
 			for (int attempt = 0; attempt < 32; ++attempt) {
-				char name[48];
-				std::snprintf(name, sizeof(name), "retroplug-sd-%08x%08x%08x",
+				char name[80];
+				std::snprintf(name, sizeof(name), "%s%lld-%08x%08x%08x", SCRATCH_PREFIX, currentProcessId(),
 				              static_cast<unsigned>(rd()), static_cast<unsigned>(rd()), static_cast<unsigned>(rd()));
-				last = base / name;
+				const std::filesystem::path made = base / name;
 				std::error_code mk;
 				// true only when this call made it: an existing folder or a symlink answers false.
-				if (std::filesystem::create_directory(last, mk) && !mk) {
-					std::filesystem::permissions(last, std::filesystem::perms::owner_all,
+				if (std::filesystem::create_directory(made, mk) && !mk) {
+					std::filesystem::permissions(made, std::filesystem::perms::owner_all,
 					                             std::filesystem::perm_options::replace, mk);
-					return last;
+					return made;
 				}
 			}
-			return last;
+			return {};
 		}
 
-		// Whether an N8 path (its card "/" already stripped) could leave the card by its text alone: a
-		// parent step, an absolute path, or what a drive or a host separator could turn into one.
+		static constexpr const char* SCRATCH_PREFIX = "retroplug-sd-";
+
+		// Remove the scratch cards under `base` whose process is gone, as MesenGlobalInit sweeps its own root: a
+		// host that is killed never runs its destructors. A name is `retroplug-sd-<digits>-<rest>`, and only a pid
+		// that processAlive proves gone qualifies (a pid it cannot prove gone, another user's included, counts as
+		// alive); a symlink is never followed. Errors are ignored: a sweep that cannot run is no reason to fail.
+		static void sweepScratchCards(const std::filesystem::path& base) {
+			namespace fs = std::filesystem;
+			const std::string prefix = SCRATCH_PREFIX;
+			std::error_code ec;
+			for (fs::directory_iterator it(base, ec), end; !ec && it != end; it.increment(ec)) {
+				const std::string name = it->path().filename().string();
+				if (name.compare(0, prefix.size(), prefix) != 0) continue;
+				const size_t dash = name.find('-', prefix.size());
+				if (dash == std::string::npos || dash == prefix.size() || dash - prefix.size() > 18) continue;
+				const std::string digits = name.substr(prefix.size(), dash - prefix.size());
+				if (digits.find_first_not_of("0123456789") != std::string::npos) continue;
+				if (processAlive(std::stoll(digits))) continue;
+				std::error_code st;
+				if (!fs::is_directory(fs::symlink_status(it->path(), st)) || st) continue;
+				std::error_code rm;
+				fs::remove_all(it->path(), rm);
+			}
+		}
+
+		// Whether `seg` is a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9), alone or before a dot,
+		// in any case, trailing spaces before the dot ignored: rp_storage_path_ok's rule.
+		static bool isDeviceName(const std::string& seg) {
+			size_t base = seg.find('.');
+			if (base == std::string::npos) base = seg.size();
+			while (base > 0 && seg[base - 1] == ' ') --base;
+			if (base != 3 && base != 4) return false;
+			std::string u = seg.substr(0, base);
+			for (char& c : u) if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+			if (base == 3) return u == "CON" || u == "PRN" || u == "AUX" || u == "NUL";
+			return (u.compare(0, 3, "COM") == 0 || u.compare(0, 3, "LPT") == 0) && u[3] >= '1' && u[3] <= '9';
+		}
+
+		// Whether an N8 path (its card "/" already stripped) could leave the card, or name what Windows reads
+		// specially, by its text alone: an absolute path, a backslash, a colon (a drive, a stream), a NUL or other
+		// control character, and a segment that is `..`, ends in a dot or a space, or is a device name. The rule
+		// of rp_storage_path_ok, but an empty segment (a trailing or doubled slash) is harmless here and passes.
 		static bool pathEscapes(const std::string& rel) {
-			if (rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) return true;
-			if (rel.find('\0') != std::string::npos) return true;
+			for (char c : rel) {
+				if (c == '\\' || c == ':' || static_cast<unsigned char>(c) < 0x20) return true;
+			}
 			if (!rel.empty() && rel[0] == '/') return true;  // an absolute path once the card's "/" is gone
 			size_t start = 0;
 			while (start <= rel.size()) {
 				size_t end = rel.find('/', start);
 				if (end == std::string::npos) end = rel.size();
-				if (rel.compare(start, end - start, "..") == 0) return true;
+				const std::string seg = rel.substr(start, end - start);
+				if (!seg.empty() && (seg.back() == '.' || seg.back() == ' ' || isDeviceName(seg))) return true;
 				start = end + 1;
 			}
 			return false;
@@ -1133,8 +1181,10 @@ namespace rp {
 
 		// Convert an N8 path (absolute, e.g. "/music/song.lsdj") to a host path INSIDE the card. A path that
 		// leaves the card is refused (false): a ROM, whoever wrote it, reaches the card and nothing else.
-		// The lexical check refuses `..`, a backslash, a colon and a second leading slash; the canonical
-		// one then holds the result under the root even through a symlink the card contains.
+		// The lexical check (pathEscapes) comes first; the canonical comparison then holds the result under the
+		// root even through a symlink the card contains, and the walk below refuses a dangling one, which
+		// weakly_canonical leaves unresolved and a write through would create the target of, wherever it points.
+		// (HostFolderStorage's resolve does the same for the host's own route.)
 		bool toHostPath(const std::string& nesPath, std::filesystem::path& out) {
 			// Strip leading slash so that it is relative to the card root
 			std::string rel = nesPath;
@@ -1142,6 +1192,7 @@ namespace rp {
 			if (pathEscapes(rel)) return false;
 
 			const std::filesystem::path root = _sdRoot.empty() ? defaultSdRoot() : _sdRoot;
+			if (root.empty()) return false;  // no card could be made: nothing is reachable
 			const std::filesystem::path full = (root / rel).lexically_normal();
 
 			std::error_code ec;
@@ -1153,6 +1204,16 @@ namespace rp {
 			auto at = realFull.begin();
 			for (; it != realRoot.end(); ++it, ++at) {
 				if (at == realFull.end() || *at != *it) return false;
+			}
+
+			// The first component the path reaches that does not exist must not be a symlink.
+			std::filesystem::path walked = realRoot;
+			for (const auto& part : std::filesystem::path(rel)) {
+				if (part.empty()) continue;
+				walked /= part;
+				if (std::filesystem::exists(walked, ec)) continue;
+				if (std::filesystem::is_symlink(std::filesystem::symlink_status(walked, ec))) return false;
+				break;
 			}
 			out = full;
 			return true;
@@ -1566,8 +1627,9 @@ namespace rp {
 			// params: str_len(2) + path(str_len)
 			std::string nesPath = readParamString(0);
 			std::filesystem::path hostPath;
-			if (!toHostPath(nesPath, hostPath)) {
-				setStatus(0x04); // FAT_NO_FILE: outside the card
+			// The card's root is no file to delete (FatFs refuses an unlink of it too).
+			if (nesPath.empty() || nesPath == "/" || !toHostPath(nesPath, hostPath)) {
+				setStatus(0x04); // FAT_NO_FILE: outside the card, or the card itself
 				return;
 			}
 

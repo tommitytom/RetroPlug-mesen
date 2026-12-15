@@ -478,7 +478,11 @@ TEST_CASE("a ROM's paths stay inside the card", "[audio][nes][fifo][sdcard]") {
 
     const std::string absolute = "/" + (outer.root / "abs-made").generic_string();  // "//tmp/..."
     const std::vector<std::string> bad = {"/../x", "../x", "/a/../../x", "//abs/x", absolute + "/x",
-                                          "/a\\b", "/C:/x", "/c:x", "/../victim.bin"};
+                                          "/a\\b", "/C:/x", "/c:x", "/../victim.bin",
+                                          // what Windows reads specially: a device name alone or before a dot, a
+                                          // segment ending in a dot or a space, a control character
+                                          "/COM1", "/nul", "/aux.txt", "/a/Prn.x", "/lpt9 .raw", "/a.", "/a /b",
+                                          "/a/.", "/a\x01" "b"};
 
     for (const std::string& path : bad) {
         INFO(path);
@@ -503,6 +507,12 @@ TEST_CASE("a ROM's paths stay inside the card", "[audio][nes][fifo][sdcard]") {
     // The delete of the sibling file by a parent step really is refused: it is still there above.
     CHECK(pathCmd(fifo, CMD_F_DEL, "/../victim.bin") == 0x04);
     CHECK(std::filesystem::exists(outer.root / "victim.bin"));
+
+    // Look-alikes of a device name are ordinary files.
+    for (const char* ok : {"/console.raw", "/com10", "/lpt", "/a.b"}) {
+        INFO(ok);
+        CHECK(openWrite(fifo, ok) == 0x00);
+    }
 
     // A normal nested path still works, for every command.
     CHECK(pathCmd(fifo, CMD_F_DIR_MK, "/music/live") == 0x00);
@@ -532,7 +542,67 @@ TEST_CASE("a symlink inside the card cannot lead a ROM out of it", "[audio][nes]
     CHECK_FALSE(std::filesystem::exists(outside / "made.bin"));
     CHECK_FALSE(std::filesystem::exists(outside / "sub"));
 }
+
+TEST_CASE("a dangling symlink inside the card cannot lead a ROM out of it", "[audio][nes][fifo][sdcard]") {
+    // A link whose target is absent is a path component that "does not exist", which a canonical comparison
+    // leaves unresolved: a write through it would create the target outside the card.
+    ScratchCard outer;
+    const std::filesystem::path card = outer.root / "card";
+    const std::filesystem::path outside = outer.root / "outside";
+    std::filesystem::create_directories(card);
+    std::filesystem::create_directories(outside);
+    std::error_code ec;
+    std::filesystem::create_symlink(outside / "target.bin", card / "dangling", ec);
+    REQUIRE_FALSE(ec);
+    std::filesystem::create_directory_symlink(outside / "newdir", card / "ddir", ec);
+    REQUIRE_FALSE(ec);
+
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card);
+
+    CHECK(openWrite(fifo, "/dangling") == 0x04);
+    CHECK(openWrite(fifo, "/ddir/x.bin") == 0x04);
+    CHECK(pathCmd(fifo, CMD_F_DIR_MK, "/ddir/sub") == 0x05);
+    CHECK_FALSE(std::filesystem::exists(outside / "target.bin"));
+    CHECK_FALSE(std::filesystem::exists(outside / "newdir"));
+}
 #endif
+
+TEST_CASE("a ROM cannot delete the card itself", "[audio][nes][fifo][sdcard]") {
+    ScratchCard outer;
+    const std::filesystem::path card = outer.root / "card";
+    std::filesystem::create_directories(card);
+
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card);
+    CHECK(pathCmd(fifo, CMD_F_DEL, "/") == 0x04);
+    CHECK(pathCmd(fifo, CMD_F_DEL, "") == 0x04);
+    CHECK(std::filesystem::is_directory(card));
+}
+
+TEST_CASE("a FIFO sweeps the scratch cards of dead processes and keeps a live one's", "[audio][nes][fifo][sdcard]") {
+    const std::filesystem::path temp = std::filesystem::temp_directory_path();
+    // A pid past any a system hands out cannot be alive.
+    const std::filesystem::path dead = temp / "retroplug-sd-999999999-sweeptest";
+    const std::filesystem::path live =
+        temp / ("retroplug-sd-" + std::to_string(rp::currentProcessId()) + "-sweeptest");
+    // Not a scratch card's name at all (no pid), so it is not the sweep's to touch.
+    const std::filesystem::path other = temp / "retroplug-sd-notapid-sweeptest";
+    for (const auto& dir : {dead, live, other}) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(dir / "f.bin") << "x";
+    }
+    {
+        rp::NesEverdriveFifo fifo;
+        CHECK_FALSE(std::filesystem::exists(dead));
+        CHECK(std::filesystem::exists(live / "f.bin"));
+        CHECK(std::filesystem::exists(other / "f.bin"));
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(live, ec);
+    std::filesystem::remove_all(other, ec);
+    std::filesystem::remove_all(dead, ec);
+}
 
 TEST_CASE("CMD_F_FRD sends one resp byte for the whole request, not one per 512", "[audio][nes][fifo]") {
     ScratchCard card;
