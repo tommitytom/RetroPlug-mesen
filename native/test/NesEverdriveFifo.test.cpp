@@ -425,7 +425,8 @@ TEST_CASE("a scratch card is made with its FIFO, is unique, and is removed with 
         CHECK(rootA != b.cardRoot());
         CHECK(std::filesystem::is_directory(rootA));
         CHECK(std::filesystem::is_directory(b.cardRoot()));
-        CHECK(rootA.parent_path() == std::filesystem::temp_directory_path());
+        // equivalent, not ==: Windows' temp_directory_path() keeps its trailing separator.
+        CHECK(std::filesystem::equivalent(rootA.parent_path(), std::filesystem::temp_directory_path()));
 
         writeFile(a, "/music/song.bin", pattern(16));
         CHECK(std::filesystem::exists(rootA / "music" / "song.bin"));
@@ -519,6 +520,9 @@ TEST_CASE("a ROM's paths stay inside the card", "[audio][nes][fifo][sdcard]") {
     CHECK(std::filesystem::is_directory(card / "music" / "live"));
     writeFile(fifo, "/music/live/song.bin", pattern(32));
     CHECK(readFile(fifo, "/music/live/song.bin", 32) == pattern(32));
+    // Closed before its delete: Windows (as FatFs with its file lock) refuses to delete a file still open.
+    writeCmd(fifo, CMD_F_FCLOSE);
+    CHECK(queryStatus(fifo) == 0x00);
     CHECK(pathCmd(fifo, CMD_F_DEL, "/music/live/song.bin") == 0x00);
     CHECK_FALSE(std::filesystem::exists(card / "music" / "live" / "song.bin"));
 }
