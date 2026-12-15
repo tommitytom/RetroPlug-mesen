@@ -133,7 +133,8 @@ namespace rp {
 	// PI bus geography of the N8 Pro cartridge (mirrors packages/n8/native/src/n8/Edio.hpp)
 	// -----------------------------------------------------------------------
 	// The addresses CMD_F_FRD_MEM's first parameter is drawn from. The CHR-RAM and PRG windows
-	// are backed (MesenNesSystem's cart writer); see setCartWriter for why the others are refused rather than guessed at.
+	// are backed (MesenNesSystem's cart writer); see setCartWriter for why the others are refused rather than
+	// guessed at.
 	static constexpr uint32_t PI_ADDR_PRG = 0x0000000;  // PRG PSRAM (8 MB)
 	static constexpr uint32_t PI_ADDR_CHR = 0x0800000;  // CHR PSRAM (8 MB)
 	static constexpr uint32_t PI_ADDR_SRM = 0x1000000;  // cart battery RAM
@@ -338,8 +339,30 @@ namespace rp {
 		// Cycle count at which the modelled transfer finishes and MSTAT_MCU_PEND clears. 0 = the
 		// transfer is instant (no clock source installed).
 		uint64_t _dmaDoneAtCycle = 0;
+		// The window the MCU holds the cartridge bus, as a cycle deadline the emulation thread reads WITHOUT the mutex
+		// (a hook on every cartridge read cannot take it): 0 = closed. Open from the exec until _dmaDoneAtCycle, so a
+		// DMA with no clock source (an instant one) opens none.
+		std::atomic<uint64_t> _dmaBusHeldUntil{0};
+		std::atomic<uint64_t> _dmcFetchesDuringDma{0};
+		std::atomic<uint64_t> _cartReadsDuringDma{0};
+		// Called with true when a transfer opens the window and false when it closes, on the emulation thread, so the
+		// host installs its cartridge read observer only while one is in flight (see setBusSwitch).
+		std::function<void(bool)> _busSwitch;
+
+		void setBusHeldUntil(uint64_t until) {
+			const bool wasHeld = _dmaBusHeldUntil.load(std::memory_order_relaxed) != 0;
+			_dmaBusHeldUntil = until;
+			if (_busSwitch && wasHeld != (until != 0)) _busSwitch(until != 0);
+		}
 
 	public:
+		// RetroPlug: `fn(true)` runs when a modelled transfer opens the bus window and `fn(false)` when it closes (or
+		// the handshake is dropped), so a host pays for the cartridge read observer only while a transfer is in flight.
+		void setBusSwitch(std::function<void(bool)> fn) {
+			std::lock_guard<std::mutex> lock(_mutex);
+			_busSwitch = std::move(fn);
+		}
+
 		NesEverdriveFifo() {
 			// The parser's and fifo_a's buffers live as long as the FIFO; without this they grow (push_back / reserve)
 			// the first time a block carries a bigger command frame, file block or reply than any before it, which the
@@ -435,6 +458,43 @@ namespace rp {
 			return FifoStats{ _rxQueue.size(), _rxCapacity, _droppedBytes, _wireQueue.size(), _txQueue.size() };
 		}
 
+		// The bus counters, lock-free (getCoreCounters reads them on the control thread while a block runs).
+		struct BusCounters {
+			uint64_t dmcFetchesDuringDma = 0;  // DMC fetches from cartridge space inside a DMA window (answered $00)
+			uint64_t cartReadsDuringDma  = 0;  // CPU reads from cartridge space inside a DMA window (not corrupted)
+		};
+		BusCounters busCounters() const {
+			return BusCounters{ _dmcFetchesDuringDma.load(std::memory_order_relaxed),
+				_cartReadsDuringDma.load(std::memory_order_relaxed) };
+		}
+
+		// RetroPlug: the cartridge-bus read observer (NesMemoryManager::SetCartReadHook). While a modelled
+		// CMD_F_FRD_MEM transfer is in flight the MCU holds the cartridge's memory controller, so on a real N8 Pro a
+		// read of cartridge space fails. Measured on a PAL console: the APU's DMC sample fetches, which read PRG at
+		// $C000-$FFFF, return garbage, and a free-running DMC tone is damaged in proportion to the DMA rate; a stopped
+		// DMC is clean.
+		//  - A DMC fetch inside the window is answered $00 and COUNTED. $00 is an ASSUMPTION: the real value is
+		//    unmeasured. The count is the reliable part.
+		//  - An ordinary CPU read from cartridge space ($4020-$FFFF, not $40F0/$40F1/$40FF) inside the window is
+		//    COUNTED and answered truthfully. It would fail on hardware too, but a test that waits on $40FF from a loop
+		//    in PRG ROM must keep working, so it is an invariant to assert, not a corruption.
+		// Other DMA reads (OAM DMA, the halt dummy read) are neither.
+		static uint8_t cartReadHook(void* self, uint16_t addr, uint8_t value, bool isDmcFetch, bool isDma) {
+			return static_cast<NesEverdriveFifo*>(self)->onCartRead(addr, value, isDmcFetch, isDma);
+		}
+
+		uint8_t onCartRead(uint16_t addr, uint8_t value, bool isDmcFetch, bool isDma) {
+			const uint64_t until = _dmaBusHeldUntil.load(std::memory_order_relaxed);
+			if (until == 0 || !_cartCycles || _cartCycles() >= until) return value;
+			if (isDmcFetch) {
+				_dmcFetchesDuringDma.fetch_add(1, std::memory_order_relaxed);
+				return 0x00;
+			}
+			if (!isDma && addr != 0x40F0 && addr != 0x40F1 && addr != REG_MSTAT)
+				_cartReadsDuringDma.fetch_add(1, std::memory_order_relaxed);
+			return value;
+		}
+
 		// The file-data staging buffer's size, for a case that holds it to the SDK's largest read (FILE_READ_MAX): a
 		// long read passes through it a chunk at a time rather than growing it.
 		std::size_t ioScratchSize() const { return _ioScratch.size(); }
@@ -452,6 +512,7 @@ namespace rp {
 			_dmaLen = 0;
 			_dmaDoneAtCycle = 0;
 			_pendBits = 0;
+			setBusHeldUntil(0);
 		}
 
 		// ----------------------------------------------------------------
@@ -1288,6 +1349,7 @@ namespace rp {
 				_dmaDoneAtCycle = _cartCycles() +
 					static_cast<uint64_t>(seconds * static_cast<double>(_cartCpuClockHz));
 			}
+			setBusHeldUntil(_dmaDoneAtCycle);
 			retireDmaIfElapsed();
 		}
 
@@ -1302,6 +1364,7 @@ namespace rp {
 			if (_dmaDoneAtCycle != 0 && _cartCycles && _cartCycles() < _dmaDoneAtCycle) return;
 			_dmaInFlight    = false;
 			_dmaDoneAtCycle = 0;
+			setBusHeldUntil(0);
 			_pendBits &= static_cast<uint8_t>(~MSTAT_MCU_PEND);
 		}
 

@@ -62,6 +62,7 @@ public:
     // last drain. Empty before activation or when the ROM has sent nothing.
     void drainCoreBytesInto(rp::ByteSink out) override;
     CoreTransportStats coreTransportStats() override;
+    void coreCountersInto(rp::Sink<CoreCounter> out) const override;
     std::uint64_t inputAccepted() const override;
     std::uint64_t inputDropped() const override;
     // The bytes the N8 role's queues have taken since the core was built: the non-press half of inputAccepted(), for

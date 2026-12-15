@@ -14,6 +14,7 @@
 #include "util/FixedQueue.hpp"
 
 class NesConsole;
+class NesMemoryManager;
 
 // EverDrive N8 Pro FIFO emulator wrapper. Attaches to a NesConsole's memory
 // manager so the ROM's reads/writes at $40F0/$40F1 reach the FIFO; sample-offset
@@ -67,6 +68,9 @@ public:
     // Queue depths + the cumulative dropped-byte count, for a test that needs to see the transport
     // rather than infer it. See NesEverdriveFifo::FifoStats.
     rp::NesEverdriveFifo::FifoStats fifoStats() { return fifo_.stats(); }
+
+    // The bus counters of a modelled transfer (see NesEverdriveFifo::cartReadHook), lock-free.
+    rp::NesEverdriveFifo::BusCounters busCounters() const { return fifo_.busCounters(); }
 
     // Take the bytes the ROM has sent host-ward via CMD_USB_WR since the last drain (oldest first).
     // The emulated NES→host back-channel; empty when the ROM has sent nothing.
@@ -190,6 +194,7 @@ private:
     void queue(std::uint32_t offset, const std::uint8_t* data, std::size_t count);
 
     rp::NesEverdriveFifo    fifo_;
+    NesMemoryManager*       memMgr_ = nullptr;  // where the cart read hook is installed, to clear it on teardown
 
     // The reliable link (null = raw MIDI). Its clock is the CPU's: cycles_ and clockHz_ come from onAttach.
     static constexpr std::uint64_t kNoDue = ~std::uint64_t{0};

@@ -926,6 +926,54 @@ TEST_CASE("the transfer holds the pending bit for its modelled duration", "[audi
     CHECK(queryStatus(fifo) == 0);
 }
 
+TEST_CASE("while a transfer holds the bus, a DMC fetch answers $00 and a cartridge read is counted",
+          "[audio][nes][fifo][dma][bus]") {
+    ScratchCard card;
+    card.put("clip.bin", pattern(8192));
+    FakeCart cart;
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card.root);
+    fifo.setCartWriter(cart.writer());
+    std::uint64_t cycles = 0;
+    fifo.setCartClock([&cycles] { return cycles; }, PAL_CLOCK_HZ);
+    openForRead(fifo, "/clip.bin");
+
+    // Before a transfer: the hook passes every read through and counts nothing.
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC123, 0x42, true, true) == 0x42);
+    CHECK(fifo.busCounters().dmcFetchesDuringDma == 0);
+
+    writeDmaRequest(fifo, PI_CHR_RAM, 8192);
+    cycles = 1;  // inside the window
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC123, 0x42, true, true) == 0x00);   // a DMC fetch
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC456, 0x77, false, false) == 0x77); // a CPU read, untouched
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0x40FF, 0x01, false, false) == 0x01); // the FIFO's own register
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC000, 0x10, false, true) == 0x10);  // another DMA (OAM)
+    auto counted = fifo.busCounters();
+    CHECK(counted.dmcFetchesDuringDma == 1);
+    CHECK(counted.cartReadsDuringDma == 1);
+
+    const auto window = static_cast<std::uint64_t>(
+        8192.0 / rp::DMA_BYTES_PER_SECOND * static_cast<double>(PAL_CLOCK_HZ));
+    cycles = window;  // the transfer is done
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC123, 0x42, true, true) == 0x42);
+    counted = fifo.busCounters();
+    CHECK(counted.dmcFetchesDuringDma == 1);
+    CHECK(counted.cartReadsDuringDma == 1);
+}
+
+TEST_CASE("a transfer with no clock source holds no bus, so nothing is counted", "[audio][nes][fifo][dma][bus]") {
+    ScratchCard card;
+    card.put("clip.bin", pattern(512));
+    FakeCart cart;
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card.root);
+    fifo.setCartWriter(cart.writer());
+    openForRead(fifo, "/clip.bin");
+    writeDmaRequest(fifo, PI_CHR_RAM, 512);
+    CHECK(rp::NesEverdriveFifo::cartReadHook(&fifo, 0xC123, 0x42, true, true) == 0x42);
+    CHECK(fifo.busCounters().dmcFetchesDuringDma == 0);
+}
+
 TEST_CASE("the modelled wait costs the ROM about as many spins as the console measured", "[audio][nes][fifo][dma]") {
     // The measurement this is calibrated against: a real N8 Pro moved 8192 bytes in 165 and 172
     // passes of this loop, over two boots. Drive the transcribed loop with a clock that advances the

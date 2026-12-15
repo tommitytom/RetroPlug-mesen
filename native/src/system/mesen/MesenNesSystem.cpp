@@ -472,6 +472,13 @@ CoreTransportStats MesenNesSystem::coreTransportStats() {
     return out;
 }
 
+void MesenNesSystem::coreCountersInto(rp::Sink<CoreCounter> out) const {
+    if (!n8Role_) return;
+    const auto bus = n8Role_->busCounters();
+    out(CoreCounter{"n8.dmcFetchesDuringDma", bus.dmcFetchesDuringDma});
+    out(CoreCounter{"n8.cartReadsDuringDma", bus.cartReadsDuringDma});
+}
+
 std::uint64_t MesenNesSystem::inputAccepted() const {
     return pressesAccepted_ + acceptedBytes();
 }

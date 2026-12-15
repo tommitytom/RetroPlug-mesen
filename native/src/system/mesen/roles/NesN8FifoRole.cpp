@@ -9,7 +9,10 @@
 #include "Core/NES/NesMemoryManager.h"
 
 NesN8FifoRole::NesN8FifoRole() { bytes_.reserve(kPendingBytes); }
-NesN8FifoRole::~NesN8FifoRole() = default;
+// MesenNesSystem::onDeactivate resets the role before the emulator, so the memory manager is still alive here.
+NesN8FifoRole::~NesN8FifoRole() {
+    if (memMgr_) memMgr_->SetCartReadHook(nullptr, nullptr);
+}
 
 void NesN8FifoRole::onAttach(NesConsole& console) {
     auto* memMgr = console.GetMemoryManager();
@@ -18,6 +21,14 @@ void NesN8FifoRole::onAttach(NesConsole& console) {
         return;
     }
     memMgr->RegisterIODevice(&fifo_);
+
+    // RetroPlug: let the FIFO see cartridge-space reads, to model the MCU holding the bus during a DMA. The hook is
+    // installed only while a transfer's window is open (every NES attaches this role, and a hook on every cartridge
+    // read costs one that never DMAs), and cleared in the destructor, before the FIFO it points at goes.
+    memMgr_ = memMgr;
+    fifo_.setBusSwitch([this](bool held) {
+        memMgr_->SetCartReadHook(held ? &rp::NesEverdriveFifo::cartReadHook : nullptr, held ? &fifo_ : nullptr);
+    });
 
     // Give the cartridge a sense of time. Two models need it: the DMA handshake's transfer window,
     // and the host wire's delivery rate. Neither is instantaneous on the device, and both show up in
