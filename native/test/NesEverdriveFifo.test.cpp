@@ -416,6 +416,124 @@ TEST_CASE("two cartridges with no SD root get separate cards", "[audio][nes][fif
     std::filesystem::remove_all(b.cardRoot(), ec);
 }
 
+TEST_CASE("a scratch card is made with its FIFO, is unique, and is removed with it", "[audio][nes][fifo]") {
+    std::filesystem::path rootA;
+    {
+        rp::NesEverdriveFifo a;
+        rp::NesEverdriveFifo b;
+        rootA = a.cardRoot();
+        CHECK(rootA != b.cardRoot());
+        CHECK(std::filesystem::is_directory(rootA));
+        CHECK(std::filesystem::is_directory(b.cardRoot()));
+        CHECK(rootA.parent_path() == std::filesystem::temp_directory_path());
+
+        writeFile(a, "/music/song.bin", pattern(16));
+        CHECK(std::filesystem::exists(rootA / "music" / "song.bin"));
+    }
+    CHECK_FALSE(std::filesystem::exists(rootA));
+}
+
+TEST_CASE("an explicit SD root is never removed with its FIFO", "[audio][nes][fifo]") {
+    ScratchCard card;
+    {
+        rp::NesEverdriveFifo fifo;
+        fifo.setSdRoot(card.root);
+        writeFile(fifo, "/keep.bin", pattern(4));
+    }
+    CHECK(card.get("keep.bin") == pattern(4));
+}
+
+namespace {
+
+constexpr std::uint8_t CMD_F_FINFO  = 0xD0;
+constexpr std::uint8_t CMD_F_DIR_MK = 0xD2;
+constexpr std::uint8_t CMD_F_DEL    = 0xD3;
+
+// One path command: the framed command, the path, and the status the FIFO stored for it.
+std::uint8_t pathCmd(rp::NesEverdriveFifo& fifo, std::uint8_t cmd, const std::string& path) {
+    writeCmd(fifo, cmd);
+    writeString(fifo, path.c_str());
+    return queryStatus(fifo);
+}
+
+// An open for write, which creates the file (and its folders) when the path is inside the card.
+std::uint8_t openWrite(rp::NesEverdriveFifo& fifo, const std::string& path) {
+    writeCmd(fifo, CMD_F_FOPN);
+    writeByte(fifo, FA_WRITE | FA_CREATE_ALWAYS | FS_MAKEPATH);
+    writeString(fifo, path.c_str());
+    return queryStatus(fifo);
+}
+
+} // namespace
+
+TEST_CASE("a ROM's paths stay inside the card", "[audio][nes][fifo][sdcard]") {
+    // outer/card is the card; outer/ is what a refused path must never touch.
+    ScratchCard outer;
+    const std::filesystem::path card = outer.root / "card";
+    std::filesystem::create_directories(card);
+    outer.put("victim.bin", pattern(8));
+
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card);
+
+    const std::string absolute = "/" + (outer.root / "abs-made").generic_string();  // "//tmp/..."
+    const std::vector<std::string> bad = {"/../x", "../x", "/a/../../x", "//abs/x", absolute + "/x",
+                                          "/a\\b", "/C:/x", "/c:x", "/../victim.bin"};
+
+    for (const std::string& path : bad) {
+        INFO(path);
+        CHECK(openWrite(fifo, path) == 0x04);
+        CHECK(pathCmd(fifo, CMD_F_DIR_MK, path) == 0x05);
+        CHECK(pathCmd(fifo, CMD_F_DEL, path) == 0x04);
+        writeCmd(fifo, CMD_F_FINFO);
+        writeString(fifo, path.c_str());
+        CHECK(readBytes(fifo, 1) == std::vector<std::uint8_t>{0x04});
+        writeCmd(fifo, CMD_F_DIR_LD);
+        writeByte(fifo, 0);
+        writeString(fifo, path.c_str());
+        CHECK(queryStatus(fifo) == 0x05);
+    }
+
+    CHECK(outer.get("victim.bin") == pattern(8));
+    CHECK_FALSE(std::filesystem::exists(outer.root / "x"));
+    CHECK_FALSE(std::filesystem::exists(outer.root / "abs-made"));
+    CHECK_FALSE(std::filesystem::exists(outer.root / "abs-made" / "x"));
+    CHECK(std::filesystem::is_empty(card));
+
+    // The delete of the sibling file by a parent step really is refused: it is still there above.
+    CHECK(pathCmd(fifo, CMD_F_DEL, "/../victim.bin") == 0x04);
+    CHECK(std::filesystem::exists(outer.root / "victim.bin"));
+
+    // A normal nested path still works, for every command.
+    CHECK(pathCmd(fifo, CMD_F_DIR_MK, "/music/live") == 0x00);
+    CHECK(std::filesystem::is_directory(card / "music" / "live"));
+    writeFile(fifo, "/music/live/song.bin", pattern(32));
+    CHECK(readFile(fifo, "/music/live/song.bin", 32) == pattern(32));
+    CHECK(pathCmd(fifo, CMD_F_DEL, "/music/live/song.bin") == 0x00);
+    CHECK_FALSE(std::filesystem::exists(card / "music" / "live" / "song.bin"));
+}
+
+#ifndef _WIN32
+TEST_CASE("a symlink inside the card cannot lead a ROM out of it", "[audio][nes][fifo][sdcard]") {
+    ScratchCard outer;
+    const std::filesystem::path card = outer.root / "card";
+    const std::filesystem::path outside = outer.root / "outside";
+    std::filesystem::create_directories(card);
+    std::filesystem::create_directories(outside);
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(outside, card / "link", ec);
+    REQUIRE_FALSE(ec);
+
+    rp::NesEverdriveFifo fifo;
+    fifo.setSdRoot(card);
+
+    CHECK(openWrite(fifo, "/link/made.bin") == 0x04);
+    CHECK(pathCmd(fifo, CMD_F_DIR_MK, "/link/sub") == 0x05);
+    CHECK_FALSE(std::filesystem::exists(outside / "made.bin"));
+    CHECK_FALSE(std::filesystem::exists(outside / "sub"));
+}
+#endif
+
 TEST_CASE("CMD_F_FRD sends one resp byte for the whole request, not one per 512", "[audio][nes][fifo]") {
     ScratchCard card;
     const std::vector<std::uint8_t> file = pattern(2048);

@@ -60,9 +60,10 @@ struct MesenNesConfig {
     // converted to CPU cycles by NesSoundMixer::SetLatencyMs. ~1.4ms ≈ the historical 2500-cycle window (NTSC).
     double        apuLatencyMs      = 1.4;
     // Host directory the emulated EverDrive SD card maps to ("/" on the card), for a ROM that pulls
-    // data off the cartridge's own storage. Empty => a per-process scratch dir (NesEverdriveFifo::
-    // defaultSdRoot), NOT the working directory. Applied at activate; there is no live toggle, so a
-    // change needs a rebuild (setRoleConfig rebuilds the system), as `region` did when it was applied at construct.
+    // data off the cartridge's own storage. Empty => the core's own scratch card, a fresh one per build
+    // (NesEverdriveFifo::defaultSdRoot), NOT the working directory. Applied at activate; there is no live toggle,
+    // so a change needs a rebuild (setRoleConfig rebuilds the system), as `region` did when it was applied at
+    // construct.
     std::string   sdRoot;
     // How faithfully the emulated cart FIFO behaves like the device's. 0 = instant (unbounded and
     // delivered immediately - the permissive behaviour every existing test was written against),

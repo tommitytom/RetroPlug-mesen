@@ -7,6 +7,8 @@
 #include <mutex>
 #include <fstream>
 #include <filesystem>
+#include <random>
+#include <system_error>
 #include <cstdint>
 #include <cstdlib>
 #include <cstdio>
@@ -17,7 +19,6 @@
 
 #include "system/InputCapacity.hpp"
 #include "util/FixedQueue.hpp"
-#include "util/ProcessId.hpp"
 
 // EverDrive N8 Pro FIFO emulator. Maps to NES address space at $40F0 (data)
 // and $40F1 (status). The N8-midi ROM polls $40F1 bit 7 (`FIFO_MOS_RXF`):
@@ -53,11 +54,6 @@ namespace rp {
 		static const bool on = (std::getenv("RP_FIFO_TRACE") != nullptr);
 		return on;
 	}
-
-	// `currentProcessId` (util/ProcessId.hpp) names the OUTER level of the default SD-card scratch
-	// directory: concurrent harness runs (the reaper suite, a consumer's per-file test processes) must
-	// not share a card. The inner level is per FIFO instance, for the systems inside one process - see
-	// defaultSdRoot().
 
 	// -----------------------------------------------------------------------
 	// Command codes (NES SDK / Edio protocol)
@@ -379,13 +375,22 @@ namespace rp {
 			_rxQueue.bytes.reserve(2 * _rxBound);
 		}
 
+		// The scratch card goes with the FIFO that made it (best-effort: a card that cannot be removed is
+		// left, never an error). An explicit sdRoot is the user's folder and is never touched.
+		~NesEverdriveFifo() {
+			_openFile.close();
+			std::error_code ec;
+			std::filesystem::remove_all(_defaultSdRoot, ec);
+		}
+		NesEverdriveFifo(const NesEverdriveFifo&) = delete;
+		NesEverdriveFifo& operator=(const NesEverdriveFifo&) = delete;
+
 		// Set the host directory that stands in for the SD card root ("/"). Must be set before the ROM
 		// runs any SD command; MesenNesSystem does it at activate from the "mesen" role's `sdRoot`.
 		//
 		// Empty means "no card was named", which resolves to a scratch directory private to this FIFO
-		// (see defaultSdRoot) rather than the process's working directory. Nothing is created for it — a
-		// missing directory already reads as an empty card — so a NES system that never touches SD
-		// leaves nothing on disk.
+		// (see defaultSdRoot) rather than the process's working directory. The folder is made with the
+		// FIFO and removed with it, so a NES system leaves nothing on disk.
 		void setSdRoot(const std::filesystem::path& root) {
 			std::lock_guard<std::mutex> lock(_mutex);
 			_sdRoot = root;
@@ -1081,30 +1086,76 @@ namespace rp {
 		// let a file a test wrote land next to the source, where it silently became every later run's
 		// "card".
 		//
-		// Two levels, because there are two different sharers to keep apart. The pid keeps concurrent
-		// harness runs off each other's card (the reaper suite, a consumer's per-file test processes).
-		// The per-instance slot does the same INSIDE one process, which holds several systems - a DAW
-		// loads several plugin instances, and each background render spins its own host. Each of those
-		// is a separate cartridge with its own card, so one must not read or overwrite another's files.
-		// Two systems that really should share a card get the same explicit sdRoot; that is what the
-		// config is for.
-		//
-		// Computed once per FIFO; nothing creates it until a ROM actually writes.
+		// The folder is unique and unpredictable (a random suffix) and made by exclusive creation: an
+		// existing name, a symlink another user planted in the shared temp directory included, is refused
+		// and another suffix tried, so the card is never somewhere somebody else chose. Systems that
+		// really should share a card get the same explicit sdRoot; that is what the config is for. The
+		// destructor removes the folder (best-effort), so a rebuild leaves nothing behind in the temp
+		// directory.
 		const std::filesystem::path& defaultSdRoot() const { return _defaultSdRoot; }
 
 		static std::filesystem::path makeDefaultSdRoot() {
-			static std::atomic<uint64_t> slot{0};
-			return std::filesystem::temp_directory_path() /
-			       ("retroplug-sd-" + std::to_string(static_cast<long long>(currentProcessId()))) /
-			       std::to_string(slot.fetch_add(1, std::memory_order_relaxed));
+			std::error_code ec;
+			std::filesystem::path base = std::filesystem::temp_directory_path(ec);
+			std::random_device rd;
+			std::filesystem::path last;
+			for (int attempt = 0; attempt < 32; ++attempt) {
+				char name[48];
+				std::snprintf(name, sizeof(name), "retroplug-sd-%08x%08x%08x",
+				              static_cast<unsigned>(rd()), static_cast<unsigned>(rd()), static_cast<unsigned>(rd()));
+				last = base / name;
+				std::error_code mk;
+				// true only when this call made it: an existing folder or a symlink answers false.
+				if (std::filesystem::create_directory(last, mk) && !mk) {
+					std::filesystem::permissions(last, std::filesystem::perms::owner_all,
+					                             std::filesystem::perm_options::replace, mk);
+					return last;
+				}
+			}
+			return last;
 		}
 
-		// Convert an N8 path (absolute, e.g. "/music/song.lsdj") to a host path.
-		std::filesystem::path toHostPath(const std::string& nesPath) {
+		// Whether an N8 path (its card "/" already stripped) could leave the card by its text alone: a
+		// parent step, an absolute path, or what a drive or a host separator could turn into one.
+		static bool pathEscapes(const std::string& rel) {
+			if (rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) return true;
+			if (rel.find('\0') != std::string::npos) return true;
+			if (!rel.empty() && rel[0] == '/') return true;  // an absolute path once the card's "/" is gone
+			size_t start = 0;
+			while (start <= rel.size()) {
+				size_t end = rel.find('/', start);
+				if (end == std::string::npos) end = rel.size();
+				if (rel.compare(start, end - start, "..") == 0) return true;
+				start = end + 1;
+			}
+			return false;
+		}
+
+		// Convert an N8 path (absolute, e.g. "/music/song.lsdj") to a host path INSIDE the card. A path that
+		// leaves the card is refused (false): a ROM, whoever wrote it, reaches the card and nothing else.
+		// The lexical check refuses `..`, a backslash, a colon and a second leading slash; the canonical
+		// one then holds the result under the root even through a symlink the card contains.
+		bool toHostPath(const std::string& nesPath, std::filesystem::path& out) {
 			// Strip leading slash so that it is relative to the card root
 			std::string rel = nesPath;
 			if (!rel.empty() && rel[0] == '/') rel = rel.substr(1);
-			return (_sdRoot.empty() ? defaultSdRoot() : _sdRoot) / rel;
+			if (pathEscapes(rel)) return false;
+
+			const std::filesystem::path root = _sdRoot.empty() ? defaultSdRoot() : _sdRoot;
+			const std::filesystem::path full = (root / rel).lexically_normal();
+
+			std::error_code ec;
+			const std::filesystem::path realRoot = std::filesystem::weakly_canonical(root, ec);
+			if (ec) return false;
+			const std::filesystem::path realFull = std::filesystem::weakly_canonical(full, ec);
+			if (ec) return false;
+			auto it = realRoot.begin();
+			auto at = realFull.begin();
+			for (; it != realRoot.end(); ++it, ++at) {
+				if (at == realFull.end() || *at != *it) return false;
+			}
+			out = full;
+			return true;
 		}
 
 		// Build an EdioDirRecord from a directory_entry
@@ -1146,9 +1197,13 @@ namespace rp {
 			// params: sorted(1) + str_len(2) + path(str_len)
 			// uint8_t sorted = _params[0]; // (ignored — we sort alphabetically)
 			std::string nesPath = readParamString(1);
-			std::filesystem::path dir = toHostPath(nesPath);
+			std::filesystem::path dir;
 
 			_dirRecords.clear();
+			if (!toHostPath(nesPath, dir)) {
+				setStatus(0x05); // FAT_NO_PATH: outside the card
+				return;
+			}
 
 			std::error_code ec;
 			if (!std::filesystem::exists(dir, ec) || !std::filesystem::is_directory(dir, ec)) {
@@ -1228,7 +1283,12 @@ namespace rp {
 				return;
 			}
 
-			_openFilePath = toHostPath(nesPath);
+			if (!toHostPath(nesPath, _openFilePath)) {
+				_openFile.close();
+				_openFile.clear();
+				setStatus(0x04); // FAT_NO_FILE: outside the card
+				return;
+			}
 			_filePtr = 0;
 
 			std::ios::openmode flags = std::ios::binary;
@@ -1470,7 +1530,11 @@ namespace rp {
 		void execFileInfo() {
 			// params: str_len(2) + path(str_len)
 			std::string nesPath = readParamString(0);
-			std::filesystem::path hostPath = toHostPath(nesPath);
+			std::filesystem::path hostPath;
+			if (!toHostPath(nesPath, hostPath)) {
+				pushRx(0x04); // FAT_NO_FILE: outside the card
+				return;
+			}
 
 			std::error_code ec;
 			if (!std::filesystem::exists(hostPath, ec)) {
@@ -1487,7 +1551,11 @@ namespace rp {
 		void execDirMake() {
 			// params: str_len(2) + path(str_len)
 			std::string nesPath = readParamString(0);
-			std::filesystem::path hostPath = toHostPath(nesPath);
+			std::filesystem::path hostPath;
+			if (!toHostPath(nesPath, hostPath)) {
+				setStatus(0x05); // FAT_NO_PATH: outside the card
+				return;
+			}
 
 			std::error_code ec;
 			std::filesystem::create_directories(hostPath, ec);
@@ -1497,7 +1565,11 @@ namespace rp {
 		void execFileDel() {
 			// params: str_len(2) + path(str_len)
 			std::string nesPath = readParamString(0);
-			std::filesystem::path hostPath = toHostPath(nesPath);
+			std::filesystem::path hostPath;
+			if (!toHostPath(nesPath, hostPath)) {
+				setStatus(0x04); // FAT_NO_FILE: outside the card
+				return;
+			}
 
 			std::error_code ec;
 			std::filesystem::remove(hostPath, ec);
