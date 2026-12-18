@@ -42,13 +42,19 @@ function savedPlatforms(m: MockProject, count: number): string[] {
 function classify(): Recorded["classify"] {
   const m = mock.create();
   const added: number[] = []; // the case each system was added for, in slot order
+  const ids: number[] = [];
   CLASSIFY_CASES.forEach((c, i) => {
     const path = `/roms/c${i}${c.ext ?? ""}`;
     m.backend.seed(path, c.bytes);
-    if (m.project.systems.addSystem(path) !== null) added.push(i);
+    const id = m.project.systems.addSystem(path);
+    if (id !== null) {
+      added.push(i);
+      ids.push(id);
+    }
   });
   const platforms = savedPlatforms(m, added.length);
   const platformOf = new Map(added.map((i, slot) => [i, platforms[slot]]));
+  for (const id of ids) m.project.systems.removeSystem(id);
   return CLASSIFY_CASES.map((c, i) => ({ case: c.name, rp: c.rp, platform: platformOf.get(i) ?? "unknown" }));
 }
 
@@ -68,6 +74,7 @@ function battery(): Recorded["battery"] {
   BATTERY_CASES.forEach((c, i) => {
     if (platforms[i] !== c.platform) throw new Error(`${c.name} classified as ${platforms[i]}, not ${c.platform}`);
   });
+  for (const id of ids) m.project.systems.removeSystem(id);
   return BATTERY_CASES.map((c, i) => ({ case: c.name, rp: c.rp, battery: dirty.has(ids[i]) }));
 }
 

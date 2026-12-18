@@ -3,7 +3,8 @@
 // held them for this pack's consoles before Mesen left RetroPlug. Each ROM case names its row in RetroPlug's tables
 // (`rp`: its index in CLASSIFY_CASES or BATTERY_CASES there, at RetroPlug e337fdcac), which is how the first recording
 // was held equal to RetroPlug's. The Game Boy's own cases stayed there; the two polyglots carrying its logo are here
-// because which console wins them is this pack's detectors' rank. Nothing here knows the SDK: it is bytes, extensions
+// because which console wins them is this pack's detectors' rank, and so are the Game Boy images behind an extension
+// one of this pack's consoles claims, because content beating that extension is held here. Nothing here knows the SDK: it is bytes, extensions
 // and values. Not a *.test.ts, so the harness strips it beside the tests and runs none of it.
 import { nesRom, nesRomBattery } from "./fixtures.js";
 
@@ -83,6 +84,23 @@ function garbage(): Uint8Array {
   return new Uint8Array(0x8000);
 }
 
+// The Game Boy images RetroPlug's fixtures held (its gbRom, gbRomBattery and lsdjRom): the logo at 0x104, then the
+// cartridge type (0x147) and RAM size (0x149) of a battery cart, then the title "LSDJ" at 0x134.
+function gbRom(): Uint8Array {
+  return buf(0x8000, 0x104, GB_LOGO);
+}
+function gbRomBattery(): Uint8Array {
+  const b = gbRom();
+  b[0x147] = 0x03;
+  b[0x149] = 0x02;
+  return b;
+}
+function lsdjRom(): Uint8Array {
+  const b = gbRomBattery();
+  b.set([0x4c, 0x53, 0x44, 0x4a], 0x134);
+  return b;
+}
+
 const nesOverGb = buf(0x8000, 0x104, GB_LOGO);
 nesOverGb.set(NES_MAGIC, 0);
 const gbaOverGb = buf(0x8000, 0x104, GB_LOGO);
@@ -106,6 +124,17 @@ export const CLASSIFY_CASES: readonly ClassifyCase[] = [
   ...FIXTURES.map(([name, rp, bytes]) => ({ name, rp, bytes })),
   ...FIXTURES.flatMap(([name, f, bytes]) =>
     EXTENSIONS.map((ext, e) => ({ name: `${name}${ext}`, rp: 10 + 5 * f + e, bytes, ext })),
+  ),
+  // Game Boy content behind an extension one of this pack's consoles claims: the content wins, as `gb`. (RetroPlug no
+  // longer has a console claiming .nes, .sms or .gg, so this property is held here.)
+  ...(
+    [
+      ["gbRom", 0, gbRom()],
+      ["gbRomBattery", 1, gbRomBattery()],
+      ["lsdjRom", 2, lsdjRom()],
+    ] as const
+  ).flatMap(([name, f, bytes]) =>
+    [".nes", ".sms", ".gg"].map((ext, e) => ({ name: `${name}${ext}`, rp: 10 + 5 * f + 1 + e, bytes, ext })),
   ),
   // The synthetic headers the detectors are pinned on, and buffers no detector claims.
   { name: "nes magic, 64 bytes", rp: 60, bytes: buf(64, 0, NES_MAGIC) },
@@ -140,6 +169,7 @@ export const CLASSIFY_CASES: readonly ClassifyCase[] = [
   { name: "sega one byte short of its header", rp: 91, bytes: segaRom(0x7ff0, 4).subarray(0, 0x7ff0 + 7) },
   // Precedence: real content always beats the extension.
   { name: "nes, .sms", rp: 92, bytes: buf(0x8000, 0, NES_MAGIC), ext: ".sms" },
+  { name: "gb, .gg", rp: 93, bytes: buf(0x8000, 0x104, GB_LOGO), ext: ".gg" },
   { name: "gba, .sms", rp: 94, bytes: buf(0x8000, 0x04, GBA_LOGO), ext: ".sms" },
   { name: "sega region 6, .sms", rp: 95, bytes: segaRom(0x7ff0, 6), ext: ".sms" },
   { name: "sega region 4, .gg", rp: 96, bytes: segaRom(0x7ff0, 4), ext: ".gg" },
