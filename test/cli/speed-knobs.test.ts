@@ -14,7 +14,12 @@ test("video: auto runs exact on the CLI, fast plans fast frames, and exact stops
   const id = s.project.systems.addSystem(NES);
   expect(id != null).toBe(true);
   s.audio.renderAudio(1500);
-  expect(fastFrames(s.backend.getPpuState(id!))).toBe(0);
+  const exact = s.backend.getPpuState(id!);
+  expect(fastFrames(exact)).toBe(0);
+  // Running exact, every frame counts as full: each frame the PPU has started since power-on but the one in progress,
+  // and the one before it too past the picture, where frameCount has already moved on.
+  expect(exact.fastFull > 0).toBe(true);
+  expect(exact.fastFull).toBe(exact.frameCount - (exact.scanline >= 240 ? 2 : 1));
   expect(s.project.systems.setRoleConfig(id!, "mesen", { video: "fast" })).toBe(true);
   s.audio.renderAudio(1000);
   expect(fastFrames(s.backend.getPpuState(id!)) > 0).toBe(true);

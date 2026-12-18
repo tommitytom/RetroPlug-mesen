@@ -1,7 +1,8 @@
 // Triangle hold (NesConfig::RpTriangleHold, docs/handheld-perf-design.md section 3.4) against the stock triangle. While
 // the triangle plays notes its period is 2 or more and the hold must change no sample. Parked at period 0 (where risa
 // leaves it when stopped) the held level differs from the stepped sequence by one small step at the park, which must
-// stay under -45 dBFS RMS over the second after it - and must differ, or the hold did not engage.
+// stay under -45 dBFS RMS over the second after it - and must differ, or the hold did not engage. Unparked, it is back
+// in phase with the stepped sequence.
 
 #include <algorithm>
 #include <cmath>
@@ -33,6 +34,7 @@ TEST_CASE("triangle hold changes no sample while the triangle plays notes, and b
 
     // Notes on the triangle (MIDI channel 3) over four octaves, each held 8 blocks: identical sample for sample.
     double loudest = 0.0;
+    bool stepping = false;
     for (int b = 0; b < 300; ++b) {
         std::vector<::MidiEvent> events;
         const auto note = static_cast<std::uint8_t>(36 + (b / 12) * 2);
@@ -44,8 +46,13 @@ TEST_CASE("triangle hold changes no sample while the triangle plays notes, and b
         double energy = 0.0;
         for (float s : t.a.left) energy += double(s) * double(s);
         loudest = std::max(loudest, energy / kFrames);
+        const auto tri = t.b.sys->debugTarget()->getApuState().triangle;
+        stepping = stepping || (tri.period >= 2 && tri.linearCounter > 0 && tri.lengthCounter > 0);
     }
-    CHECK(loudest > 1e-6);  // the triangle sounded, so the comparison above compared something
+    // Something sounded, and the triangle stepped at a note's period (2 or more, both counters running) on the core
+    // that holds, so the comparison above compared the triangle playing notes, not another channel.
+    CHECK(loudest > 1e-6);
+    CHECK(stepping);
 
     // Park: period 0, the linear counter held at its reload (control flag set), a length loaded, the channel enabled:
     // the sequencer then steps every CPU cycle. Re-written before every block, in case the ROM's driver writes the
@@ -75,4 +82,17 @@ TEST_CASE("triangle hold changes no sample while the triangle plays notes, and b
     std::printf("[triangle-hold] parked residue %.1f dBFS RMS over %d blocks\n", residueDb, parkBlocks);
     CHECK(differs);
     CHECK(residueDb < -45.0);
+
+    // Unpark: a note's period again (128). The held sequencer kept stepping through the park, so it comes back in phase
+    // with the stepped one: after a block both cores output the same step.
+    t.both([](MesenNesSystem& s) {
+        REQUIRE(s.writeCpuBus(0x400A, 0x80));
+        REQUIRE(s.writeCpuBus(0x400B, 0x08));
+    });
+    t.block();
+    const auto stepped = t.a.sys->debugTarget()->getApuState().triangle;
+    const auto held = t.b.sys->debugTarget()->getApuState().triangle;
+    REQUIRE(held.period >= 2);
+    REQUIRE(held.linearCounter > 0);
+    CHECK(held.outputVolume == stepped.outputVolume);
 }

@@ -102,11 +102,18 @@ test("the Video and Triangle rows offer Auto first, and the role defaults both t
   }
 });
 
-test("the NES descriptor declares video and triangle as speed knobs, exact on an exact host, fast and hold on a perf one", async () => {
+test("the NES's speed knobs are video and triangle, each a setting field taking auto and both its values", async () => {
   const consoles = (await import("pack:mesen/consoles")).default;
   const nes = consoles.consoles.find((d) => d.platforms.some((p) => p.id === "nes"));
   expect(nes !== undefined).toBe(true);
   expect(JSON.stringify(nes!.speedKnobs)).toBe(
     JSON.stringify({ video: { exact: "exact", perf: "fast" }, triangle: { exact: "exact", perf: "hold" } }),
   );
+  // The host stores `auto` and resolves it to one of the two before the node sees it: the node's setting field must
+  // take all three, or a resolved value (or a stored auto) would be refused.
+  for (const [field, knob] of Object.entries(nes!.speedKnobs ?? {})) {
+    const takes = nes!.settingFields?.[field];
+    expect(takes !== undefined, `${field} is a setting field`).toBe(true);
+    for (const value of ["auto", knob.exact, knob.perf]) expect(takes!(value), `${field} takes ${value}`).toBe(true);
+  }
 });

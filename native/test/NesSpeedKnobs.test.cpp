@@ -138,7 +138,7 @@ TEST_CASE("a cart on a mapper off the allowlist runs exact under video Fast, bui
     CHECK_FALSE(sys->fastVideoActive());
 }
 
-TEST_CASE("the triangle knob is live and value-guarded", "[nes][speed-knobs]") {
+TEST_CASE("the triangle knob is live", "[nes][speed-knobs]") {
     auto sys = build(readRom(RP_BLIPTOASTER_ROM_PATH), NesVideo::Exact, NesTriangle::Hold);
     CHECK(sys->config().triangle == kHold);
     CHECK(sys->triangleHoldActive());
