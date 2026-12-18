@@ -7,8 +7,8 @@
 # the archive carries it. The parity baselines hold exact audio bytes recorded on linux-x64-gnu13: with
 # RP_PARITY_REQUIRE_TARGET=1 (or RP_PARITY_UPDATE=1, a re-record) this script first refuses a pack built by another
 # compiler than the SDK's.
-# The repo's CI runs it on every pack platform against the SDK sdk.json pins, and RetroPlug's CI runs it against
-# the SDK each of its own runs makes (its mesen-downstream job).
+# The repo's CI runs it on every pack platform against the SDK sdk.json pins, and retroplug-packs' packs-ci runs it
+# against the SDK of a chosen RetroPlug commit.
 #
 #   tools/ci.sh <sdk dir> <build dir>
 #
@@ -30,8 +30,9 @@ json() {
 platform="$(json "$sdk/retroplug-sdk.json" platform)"
 echo "ci: RetroPlug SDK $platform at $(json "$sdk/retroplug-sdk.json" commit)"
 
-# The typecheck: the SDK's tsconfig extended over this repo's TypeScript, written into the build folder so nothing of
-# it is tracked (the tracked tsconfig.json is RetroPlug's in-tree one) and run with the TypeScript the SDK installed.
+# The typecheck: the SDK's tsconfig extended over this repo's TypeScript, written into the build folder (the SDK folder
+# is this script's argument; the tracked tsconfig.json is the same config over .retroplug-sdk, for an editor and
+# `npm run typecheck`) and run with the TypeScript the SDK installed.
 # The tests (test/cli, test/parity) are not in it: they import the pack's own halves as pack:mesen/*, which the CLI
 # resolves at run time and no declaration names, and they run on the SDK's CLI below.
 if [ ! -f "$sdk/node_modules/typescript/bin/tsc" ]; then

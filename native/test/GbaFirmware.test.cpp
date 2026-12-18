@@ -18,7 +18,7 @@
 // extra - Mesen accepts any 0x4000-byte file, and "which of the two did this emulator load" is the
 // whole question.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <cstdint>
 #include <filesystem>

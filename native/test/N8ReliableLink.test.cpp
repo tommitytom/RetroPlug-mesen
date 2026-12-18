@@ -5,7 +5,7 @@
 // rules both halves drive is the shared test helper library's LinkRomModel.hpp (@retroplug/testing): a test helper
 // neither pack owns, as neither owns the wire.
 //
-// Run via `pnpm test:plugin` (retroplug-mesen-test).
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <cstdint>
 #include <initializer_list>

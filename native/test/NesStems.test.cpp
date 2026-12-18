@@ -8,7 +8,7 @@
 // isolating "is the split correct?" from any resampler-phase question. Drives n8-midi with a ch1 note
 // (→ APU Pulse1) so real signal flows; a dead or mis-split tap misses by orders of magnitude.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <algorithm>
 #include <array>
@@ -26,7 +26,7 @@
 #include "transport/MidiTypes.hpp"
 
 #ifndef RP_BLIPTOASTER_ROM_PATH
-#error "RP_BLIPTOASTER_ROM_PATH must be defined (path to resources/roms/bliptoaster.nes)"
+#error "RP_BLIPTOASTER_ROM_PATH must be defined (path to test/roms/bliptoaster.nes)"
 #endif
 
 namespace {
