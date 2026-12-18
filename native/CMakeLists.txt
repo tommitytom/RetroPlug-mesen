@@ -27,11 +27,12 @@ set(MESEN_ENABLE_PCE OFF CACHE BOOL "Build Mesen's PC Engine core")
 set(MESEN_ENABLE_WS OFF CACHE BOOL "Build Mesen's WonderSwan core")
 # LTO on the core: about 10% faster on the Cortex-A53 handheld, but it costs the dev loop dearly. Its objects (288 with
 # the consoles above compiled out, 426 with them all on) become LTO bitcode, and every binary that links the static
-# library (the pack's module, the dev list's test binaries, the opt-in Node addon) re-runs codegen over all of them at
-# every link. Changing a single .cpp measured 1m05s wall / 26m51s CPU with it on, and 2s wall / ~9s CPU with it off (32
+# library (the pack's module and this repo's test binaries) re-runs codegen over all of them at every
+# link. Changing a single .cpp measured 1m05s wall / 26m51s CPU with it on, and 2s wall / ~9s CPU with it off (32
 # threads), before the compile-out, at nine links over 426 objects: the compile is one file either way, the rest is
-# full LTO links. So it is off in the dev loop and release.yml passes -DRETROPLUG_MESEN_LTO=ON for the pack's build
-# (../deps/mesen/CMakeLists.txt applies it; ../AGENTS.md has the rule).
+# full LTO links. So it is off in the dev loop, and this repo's ci.yml sets RETROPLUG_MESEN_LTO=1 in the environment for
+# a tag's (release) build, where tools/ci.sh passes -DRETROPLUG_MESEN_LTO=ON (../deps/mesen/CMakeLists.txt applies it;
+# ../AGENTS.md has the rule).
 option(RETROPLUG_MESEN_LTO "LTO the Mesen core (~10% faster, much slower links; on for releases)" OFF)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../deps/mesen ${CMAKE_BINARY_DIR}/deps/mesen)
 
