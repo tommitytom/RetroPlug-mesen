@@ -13,12 +13,14 @@ modules=("$dir"/native/linux-*/*.so)
 [ ${#modules[@]} -gt 0 ] || { echo "glibc-floor: no Linux module under $dir/native" >&2; exit 2; }
 status=0
 for m in "${modules[@]}"; do
-	top="$(readelf -V "$m" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | cut -d_ -f2 | sort -uV | tail -1)"
-	if [ -n "$top" ] && [ "$(printf '%s\n%s\n' "$top" "$max" | sort -V | tail -1)" != "$max" ]; then
+	top="$(readelf -V "$m" | grep -oE 'GLIBC_[0-9]+(\.[0-9]+)+' | cut -d_ -f2 | sort -uV | tail -1 || true)"
+	if [ -z "$top" ]; then
+		echo "glibc-floor: $m needs no GLIBC_ version at all (floor $max)"
+	elif [ "$(printf '%s\n%s\n' "$top" "$max" | sort -V | tail -1)" != "$max" ]; then
 		echo "glibc-floor: $m needs GLIBC_$top, above $max" >&2
 		status=1
 	else
-		echo "glibc-floor: $m needs at most GLIBC_${top:-none} (floor $max)"
+		echo "glibc-floor: $m needs at most GLIBC_$top (floor $max)"
 	fi
 done
 exit $status

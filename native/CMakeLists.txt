@@ -42,8 +42,9 @@ option(RETROPLUG_MESEN_LTO "LTO the Mesen core (~10% faster, much slower links; 
 #   use: recompile them with that profile. -fprofile-partial-training keeps code the training never ran (other mappers,
 #        other regions) at its normal optimisation instead of optimising it for size on a zero count.
 # The flags also go on the link line of every binary that links the two archives (the pack's module, the test binary):
-# in gen that is where libgcov comes from, and under RETROPLUG_MESEN_LTO the codegen and the profile read happen in
-# lto1 at link time, so the two compose. Only ci.yml's linux-arm64 release leg and tools/cross-build.sh turn it on.
+# in gen that is where libgcov comes from, and under RETROPLUG_MESEN_LTO the profile is read at compile time (it rides
+# in the bitcode) while lto1 needs the same flags at link time so the profile-driven passes run there, so the two
+# compose. Only ci.yml's linux-arm64 release leg and tools/cross-build.sh turn it on.
 set(RETROPLUG_PGO "off" CACHE STRING "PGO for the Mesen core and the pack's wrapper: off | gen | use (GCC only)")
 set_property(CACHE RETROPLUG_PGO PROPERTY STRINGS off gen use)
 string(TOLOWER "${RETROPLUG_PGO}" _rp_mesen_pgo)
