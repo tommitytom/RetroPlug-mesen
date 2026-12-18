@@ -311,6 +311,9 @@ void NesSoundMixer::EndFrame(uint32_t time)
 		uint32_t stamp = _timestamps[i];
 		for(uint32_t j = 0; j < MaxChannelCount; j++) {
 			_currentOutput[j] += _channelOutput[j][stamp];
+			//RetroPlug: clear the slot as it is consumed. Every write goes through AddDelta, which stamps its cycle,
+			//so the de-duplicated stamps name every slot written this window and nothing else needs clearing.
+			_channelOutput[j][stamp] = 0;
 		}
 
 		int16_t currentOutput = GetOutputVolume(false) * 4;
@@ -355,14 +358,8 @@ void NesSoundMixer::EndFrame(uint32_t time)
 		blip_end_frame(_streamBlip[k], time);
 	}
 
-	//Reset everything. Only the dirtied columns [0, time] were written this window (AddDelta stamps <= the
-	//flush cycle `time`), so clear just that span per row — with _channelOutput now sized at MaxCycleLength,
-	//a full sizeof() memset every flush would cost the max regardless of the (smaller) runtime window.
+	//RetroPlug: the stamp loop above already zeroed every slot written this window, so only the stamps reset.
 	_timestamps.clear();
-	uint32_t clearLen = (time < MaxCycleLength) ? (time + 1) : MaxCycleLength;
-	for(uint32_t j = 0; j < MaxChannelCount; j++) {
-		memset(_channelOutput[j], 0, clearLen * sizeof(int16_t));
-	}
 }
 
 void NesSoundMixer::CaptureStreams()
