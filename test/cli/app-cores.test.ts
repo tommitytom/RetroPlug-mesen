@@ -90,9 +90,10 @@ test("the Game Gear backend picks the GG machine, not SMS (geometry is the proof
 
 test("a NES boots on Mesen with the mesen role then the n8 MIDI role, an SMS and a GBA with the mesen role alone", () => {
   // The SDK's CLI links the n8 package, whose ROM provider attaches `nes-n8-midi` to every NES after the core's own
-  // role; a Sega cart and a GBA get none. Moved from RetroPlug's tools/fixtures/ts-harness-console/tests/console.test.ts
-  // (the NES and SMS) and test/system-settings/registry.test.ts (the provider order for a NES and a GBA), which ran
-  // them while Mesen was part of RetroPlug.
+  // role; a Sega cart and a GBA get none. Moved from RetroPlug's
+  // tools/fixtures/ts-harness-console/tests/console.test.ts (the NES and SMS) and
+  // test/system-settings/registry.test.ts (the provider order for a NES and a GBA), which ran them while Mesen was
+  // part of RetroPlug.
   const s = bootSession();
   const cases: [string, string, string[]][] = [
     [stageRom(s, NES, "roles-bliptoaster.nes"), "nes", ["mesen", "nes-n8-midi"]],
@@ -103,6 +104,7 @@ test("a NES boots on Mesen with the mesen role then the n8 MIDI role, an SMS and
     const id = s.project.systems.addSystem(rom);
     expect(id != null, rom).toBe(true);
     try {
+      s.audio.renderAudio(200); // a core that crashes on its first frames fails here
       const view = s.project.systems.view().find((v) => v.id === id)!;
       expect(view.platform, rom).toBe(platform);
       expect(view.core, rom).toBe("mesen");
