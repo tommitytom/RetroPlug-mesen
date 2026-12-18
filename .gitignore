@@ -6,6 +6,10 @@ build/
 build-ci/
 build-all/
 build-all-off/
+# tools/pgo-build.sh's build dir, and the local cross path's (tools/cross-build.sh, plain and with --pgo)
+build-pgo/
+build-cross/
+build-cross-pgo/
 # what retroplug-cli writes beside a test folder that imports its SDK (the declarations, for an editor)
 test/sdk/
 test/.rp-test-build/
