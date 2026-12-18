@@ -134,9 +134,13 @@ directory: a plain build timed, a `gen` build trained, a `use` build, and the `u
 `tools/pgo/train.ts`, a session on the SDK's `retroplug-cli` with the built pack as its one pack: the six BlipToaster
 builds (`test/roms`) driven by MIDI under the handheld's knob set (`video: fast`, `triangle: hold`, twice the
 weight) and the exact one, smsggdj on the Master System and the Game Gear playing a song, and every `.nes`, `.sms` and
-`.gg` under `--roms` (local ROMs) played from power-on. The script proves the switch (no profile counter left in the
-`use` module, and a hot object that recompiles differently with its profile than without, under a fixed
-`-frandom-seed` so LTO's section names agree, the two profile-less compiles first matching), then prints a
+`.gg` under `--roms` (local ROMs). A ROM there with its battery beside it (the same name with `.sav`, else `.srm`)
+boots from that battery, is played with START, edited while it plays (cursor moves and A+Up) and edited with nothing
+playing, and fails the run if START leaves it silent; one without a battery plays from power-on with no input. A
+tracker the handheld runs belongs there with a song in its save, or the profile never sees its playback. The script
+proves the switch (no profile counter left in the `use` module, and a hot object that recompiles differently with its
+profile than without, under a fixed `-frandom-seed` so LTO's section names agree, the two profile-less compiles first
+matching), then prints a
 before/after speed table per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any
 scenario whose PCM moved: a profile changes speed only.
 

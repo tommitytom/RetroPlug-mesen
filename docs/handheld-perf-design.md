@@ -128,6 +128,7 @@ unpark, residue measured at -64 dB.
   | the six BlipToaster variants (`test/roms`) | MIDI | `video` exact and fast, `triangle` exact and hold |
   | smsggdj SMS and GG (`test/roms`) | the parity scenes' metronome song playing (the `.sav` holds none) | n/a |
   | every `.nes` / `.sms` / `.gg` under `--roms` (local only, none named) | play from power-on | exact and fast |
+  | one of those with its battery beside it (`.sav`, `.srm`) | from it: START plays; edits playing, stopped | both |
 
   It prints a before/after speed table per scenario and fails on a scenario more than 3% slower.
 - The phase switch is proved: every object's `__gcov` counters are zero after a `use` build, and a control object

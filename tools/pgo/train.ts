@@ -13,10 +13,11 @@
 //                     otherwise run each scenario's training passes (its weight) and print `PGO-TRAINED <name>`
 //   RP_PGO_MS=<n>     the measured window per pass, 1500 by default
 //   RP_PGO_ONLY=<sub> only the scenarios whose name contains <sub>
-//   RP_PGO_ROMS=<dir> a local folder whose .nes, .sms and .gg files (at any depth) join the workload, played from
-//                     power-on with no input
+//   RP_PGO_ROMS=<dir> a local folder whose .nes, .sms and .gg files (at any depth) join the workload: one with its
+//                     battery beside it (the same name with .sav or .srm) boots from that battery and is played with
+//                     START, edited while playing, and edited stopped; one without plays from power-on with no input
 // Every scenario also prints `PGO-HASH {json}`: its PCM's FNV-1a 64, which a profile must never move.
-import { runSession, type Session } from "retroplug-cli";
+import { Button, runSession, type Session } from "retroplug-cli";
 import { buildSmsMetronomeSav, pokeMetronomeIntoWram, SMS_SYNC_OFF, WRAM_BASE } from "../../test/parity/smsSyncSong.js";
 
 declare const tjs: { env: Record<string, string> };
@@ -66,7 +67,7 @@ interface Scenario {
   checkFastVideo: boolean;
   open(s: Session): number;
   prepare(s: Session, id: number): void;
-  advance(s: Session, chunk: number): void;
+  advance(s: Session, id: number, chunk: number): void;
 }
 
 /** A note on every channel in `channels` every `everyChunks` chunks, the previous step's note released first.
@@ -91,16 +92,41 @@ function renderMs(s: Session, ms: number): void {
 
 const stem = (path: string): string => path.replace(/\.[^./]+$/, "");
 
-/** `path` copied under the config folder as `name`, with its sibling .sav when `withSav` and it has one: a battery cart
- *  is never booted where it lives, since a rebuild flushes into the sibling. */
-function copyRom(s: Session, path: string, name: string, withSav: boolean): string {
+/** `path` copied under the config folder as `name`, with `battery` (when given) as the copy's sibling .sav: a battery
+ *  cart is never booted where it lives, since a rebuild flushes into the sibling. */
+function copyRom(s: Session, path: string, name: string, battery: string | null): string {
   const bytes = s.backend.readFile(path);
   if (!bytes) throw new Error(`cannot read ${path} (run from the repo's root)`);
   const dst = `${s.backend.configDir()}/pgo-roms/${name}`;
   if (!s.backend.writeFile(dst, bytes)) throw new Error(`cannot write ${dst}`);
-  const sav = withSav ? s.backend.readFile(`${stem(path)}.sav`) : null;
-  if (sav && !s.backend.writeFile(`${stem(dst)}.sav`, sav)) throw new Error(`cannot write ${stem(dst)}.sav`);
+  if (battery !== null) {
+    const sav = s.backend.readFile(battery);
+    if (!sav) throw new Error(`cannot read ${battery}`);
+    if (!s.backend.writeFile(`${stem(dst)}.sav`, sav)) throw new Error(`cannot write ${stem(dst)}.sav`);
+  }
   return dst;
+}
+
+/** A tap of `buttons` held `holdMs`, rendered in chunks like every other boot. */
+function tap(s: Session, id: number, buttons: number[], holdMs: number): void {
+  for (const b of buttons) s.audio.pressButton(id, b, true);
+  renderMs(s, holdMs);
+  for (const b of buttons) s.audio.pressButton(id, b, false);
+}
+
+/** A press that lands on measured chunk `at` and is released `holdChunks` later. Chunk-stamped, so every pass stages
+ *  the same input. */
+interface Press {
+  at: number;
+  buttons: number[];
+  holdChunks: number;
+}
+
+function runPresses(s: Session, id: number, presses: Press[], chunk: number): void {
+  for (const p of presses) {
+    if (chunk === p.at) for (const b of p.buttons) s.audio.pressButton(id, b, true);
+    if (chunk === p.at + p.holdChunks) for (const b of p.buttons) s.audio.pressButton(id, b, false);
+  }
 }
 
 /** Add `path` and set its knobs, reading the stored role back: a field the role dropped would train nothing. */
@@ -132,7 +158,7 @@ function nesScenarios(): Scenario[] {
         checkFastVideo: true,
         open: (s) => add(s, `test/roms/${rom}`, k, name),
         prepare: (s) => renderMs(s, NES_BOOT_MS),
-        advance: (s, chunk) => {
+        advance: (s, _id, chunk) => {
           for (const m of midi(chunk)) s.audio.stageMidiIn(m);
         },
       });
@@ -154,7 +180,7 @@ function smsScenarios(): Scenario[] {
       expectAudio: true,
       checkFastVideo: false,
       open: (s) => {
-        const rom = copyRom(s, `test/roms/smsggdj_v0_45.${machine}`, `${machine}-smsggdj_v0_45.${machine}`, false);
+        const rom = copyRom(s, `test/roms/smsggdj_v0_45.${machine}`, `${machine}-smsggdj_v0_45.${machine}`, null);
         if (!s.backend.writeFile(`${stem(rom)}.sav`, buildSmsMetronomeSav(SMS_SYNC_OFF)))
           throw new Error(`${name}: cannot write its battery`);
         return add(s, rom, NO_KNOBS, name);
@@ -177,10 +203,46 @@ function smsScenarios(): Scenario[] {
   return out;
 }
 
-/** Every .nes, .sms and .gg under RP_PGO_ROMS, played from power-on: a NES under both knob sets, the others as they
- *  are. Local only: no ROM is named here. */
+/** A cart booted from its battery: how long it runs before START, and START's hold. */
+const BATTERY_BOOT_MS = 2000;
+const START_HOLD_MS = 100;
+
+/** What a battery cart is trained on, mirroring the device's sessions: the song playing, the song edited while it
+ *  plays (cursor moves and A+Up value edits), and the same edits with nothing playing (no START). */
+interface BatteryWork {
+  kind: string;
+  start: boolean;
+  presses: Press[];
+}
+const BATTERY_WORK: BatteryWork[] = [
+  { kind: "play", start: true, presses: [] },
+  {
+    kind: "edit",
+    start: true,
+    presses: [
+      { at: 4, buttons: [Button.Down], holdChunks: 1 },
+      { at: 6, buttons: [Button.Right], holdChunks: 1 },
+      { at: 8, buttons: [Button.A, Button.Up], holdChunks: 1 },
+      { at: 10, buttons: [Button.A, Button.Up], holdChunks: 1 },
+    ],
+  },
+  {
+    kind: "stopped",
+    start: false,
+    presses: [
+      { at: 3, buttons: [Button.Down], holdChunks: 1 },
+      { at: 6, buttons: [Button.A, Button.Up], holdChunks: 1 },
+    ],
+  },
+];
+
+/** Every .nes, .sms and .gg under RP_PGO_ROMS: a NES under both knob sets, the others as they are. A ROM with its
+ *  battery beside it (the same name with .sav, else .srm) boots from that battery and trains BATTERY_WORK, and its
+ *  START must make it sound (a save that plays nothing is a fixture to remove, not a workload); one without plays from
+ *  power-on with no input and may be silent. Local only: no ROM is named here. */
 function romScenarios(s: Session): Scenario[] {
   if (!ROMS) return [];
+  const root = ROMS.replace(/\/+$/, "");
   const files: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of s.backend.listDir(dir)) {
@@ -188,25 +250,42 @@ function romScenarios(s: Session): Scenario[] {
       else if (/\.(nes|sms|gg)$/i.test(entry)) files.push(`${dir}/${entry}`);
     }
   };
-  walk(ROMS.replace(/\/+$/, ""));
+  walk(root);
   const out: Scenario[] = [];
   files.sort().forEach((path, i) => {
-    const relative = path.slice(ROMS.replace(/\/+$/, "").length + 1);
-    const isNes = /\.nes$/i.test(path);
-    for (const k of isNes ? [NES_FAST, NES_EXACT] : [NO_KNOBS]) {
-      const name = `roms/${relative}/${k.name}`;
-      out.push({
-        name,
-        knobs: k,
-        expectAudio: false,
-        checkFastVideo: false,
-        open: (sess) => {
-          const copy = copyRom(sess, path, `rom${i}-${path.slice(path.lastIndexOf("/") + 1)}`, true);
-          return add(sess, copy, k, name);
-        },
-        prepare: (sess) => renderMs(sess, NES_BOOT_MS),
-        advance: () => {},
-      });
+    const relative = path.slice(root.length + 1);
+    const copyName = `rom${i}-${path.slice(path.lastIndexOf("/") + 1)}`;
+    const battery = [".sav", ".srm"].map((ext) => `${stem(path)}${ext}`).find((p) => s.backend.fileExists(p)) ?? null;
+    const knobSets = /\.nes$/i.test(path) ? [NES_FAST, NES_EXACT] : [NO_KNOBS];
+    for (const k of knobSets) {
+      if (battery === null) {
+        const name = `roms/${relative}/${k.name}`;
+        out.push({
+          name,
+          knobs: k,
+          expectAudio: false,
+          checkFastVideo: false,
+          open: (sess) => add(sess, copyRom(sess, path, copyName, null), k, name),
+          prepare: (sess) => renderMs(sess, NES_BOOT_MS),
+          advance: () => {},
+        });
+        continue;
+      }
+      for (const w of BATTERY_WORK) {
+        const name = `roms/${relative}/${w.kind}/${k.name}`;
+        out.push({
+          name,
+          knobs: k,
+          expectAudio: w.start,
+          checkFastVideo: false,
+          open: (sess) => add(sess, copyRom(sess, path, copyName, battery), k, name),
+          prepare: (sess, id) => {
+            renderMs(sess, BATTERY_BOOT_MS);
+            if (w.start) tap(sess, id, [Button.Start], START_HOLD_MS);
+          },
+          advance: (sess, id, chunk) => runPresses(sess, id, w.presses, chunk),
+        });
+      }
     }
   });
   return out;
@@ -278,7 +357,7 @@ runSession((s) => {
       const chunks: Float32Array[] = [];
       const t0 = performance.now();
       for (let chunk = 0; chunk < CHUNKS; chunk++) {
-        sc.advance(s, chunk);
+        sc.advance(s, live, chunk);
         const pcm = s.audio.renderAudio(CHUNK_MS);
         chunks.push(pcm);
         peak = Math.max(peak, peakOf(pcm));
@@ -294,9 +373,10 @@ runSession((s) => {
     ran++;
     const audioMs = CHUNKS * CHUNK_MS;
     if (MEASURING) {
-      // xrt: emulated ms per wall ms (load is 100 / xrt). weight is the corpus weight, not the repeat count.
+      // xrt: emulated ms per wall ms (load is 100 / xrt). weight is the corpus weight, not the repeat count. peak is
+      // the window's loudest sample, which says a scenario that may be silent really played.
       const xrt = audioMs / Math.max(best, 1);
-      const row = { scenario: sc.name, weight: sc.knobs.weight, audioMs, wallMs: best, xrt, hash };
+      const row = { scenario: sc.name, weight: sc.knobs.weight, audioMs, wallMs: best, xrt, hash, peak };
       console.log(`PGO ${JSON.stringify(row)}`);
     } else {
       console.log(`PGO-TRAINED ${sc.name}`);
