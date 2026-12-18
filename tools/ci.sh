@@ -43,7 +43,7 @@ fi
 # escapes them for JSON.
 node -e 'const [f, s, h] = process.argv.slice(1), p = require("path");
 require("fs").writeFileSync(f, JSON.stringify({ extends: p.join(s, "types/tsconfig.json"),
-  include: [p.join(h, "ts"), p.join(h, "examples")] }, null, 2));' \
+  include: [p.join(h, "ts"), p.join(h, "examples"), p.join(h, "tools", "pgo")] }, null, 2));' \
 	"$build/tsconfig.json" "$sdk" "$here"
 node "$sdk/node_modules/typescript/bin/tsc" -p "$build/tsconfig.json"
 echo "ci: typecheck passed"
