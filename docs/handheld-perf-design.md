@@ -37,7 +37,8 @@ Every push, pull request, release and index merge waits for the user's go-ahead 
 Every edit to an upstream file under `deps/mesen` carries a `RetroPlug:` marker (AGENTS.md).
 
 ### 2.1 Golden test first
-Before any core change, `test/cli/mmc5-golden.test.ts` plays `test/roms/bliptoaster-mmc5.nes` from a MIDI pattern
+Before any core change, a parity group, `test/parity/mmc5-golden.test.ts` (only the parity run powers a core on in a
+fixed state), plays `test/roms/bliptoaster-mmc5.nes` from a MIDI pattern
 built to exercise what a lazily clocked MMC5 replays (both pulses and the 2A03, silent stretches, notes that start
 inside them, overlaps, and a savestate saved mid-song and loaded back) and pins the PCM hashes, recorded on 0.3.2's
 per-cycle MMC5 on `linux-x64-gnu13`. It lands in its own commit and must stay green through B. risa's render baselines,
@@ -67,7 +68,8 @@ descriptor's `speedKnobs` (RetroPlug's API 7 `ConsoleDescriptor.speedKnobs`), so
   `Video` and `Triangle`, `Auto` first, with no description under them). `test/cli/recorded-menu.json` gains those
   rows and nothing else.
 - Two RetroPlug fields on Mesen's `NesConfig` (`Shared/SettingTypes.h`). `MesenNode` sets them through
-  `MesenNesSystem`, the path `expansionVolume` takes, and both are live: switching to exact makes the next frame full.
+  `MesenNesSystem` as live node settings: switching to exact makes the next frame full. `recorded-knobs.json` and
+  `console-cases.ts`'s `OWN_FIELDS` follow the descriptor, as `console-tables` requires.
 - The README's settings section documents what each trades: `video: fast` redraws only what changed (a game that
   polls sprite-0 hit or sprite overflow can misbehave, and every mapper outside the allowlist runs exact);
   `triangle: hold` parks an ultrasonic triangle at its midpoint instead of stepping it every cycle (cheaper, with one
@@ -124,7 +126,7 @@ unpark, residue measured at -52 dB.
   | ROM | Workload | Knobs |
   |---|---|---|
   | the six BlipToaster variants (`test/roms`) | MIDI | `video` exact and fast, `triangle` exact and hold |
-  | smsggdj SMS and GG (`test/roms`) | the song in its `.sav` playing | n/a |
+  | smsggdj SMS and GG (`test/roms`) | the parity scenes' metronome song playing (the `.sav` holds none) | n/a |
   | every `.nes` / `.sms` / `.gg` under `--roms` (local only, none named) | play from power-on | exact and fast |
 
   It prints a before/after speed table per scenario and fails on one that gets slower.
