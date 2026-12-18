@@ -118,8 +118,8 @@ What RetroPlug tested of this pack until Mesen left it, with nothing here in its
   workload. It means something only on a `RETROPLUG_PROFILE` host, which the SDK does not ship; RetroPlug still holds
   the node's own cost (`ScriptBench.test.cpp`).
 - **Storages and boot settings.** A CLI session cannot read a system's storages or a node's boot settings, so "a
-  non-string `sdRoot` boots at the scratch card" and the Game Gear's `gameGear` node setting are asserted only
-  indirectly.
+  non-string `sdRoot` boots at the scratch card" and the Game Gear's `gameGear` node setting (and its absence on every
+  other node) are asserted only indirectly, through the picture a core publishes.
 - **A hung core.** The test harness has no per-test timeout, so it cannot interrupt a hung core: a regression of the
   NTSC-J hang would stall CI rather than fail it.
 
