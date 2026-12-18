@@ -44,3 +44,17 @@ export type FifoProfile = (typeof FIFO_PROFILE_VALUES)[number];
 // Construct-time (the FIFO role is built when the core activates): setRoleConfig rebuilds the system for an edit.
 export const N8_LINK_VALUES = ["auto", "off"] as const;
 export type N8LinkMode = (typeof N8_LINK_VALUES)[number];
+
+// The NES picture: "fast" redraws only what changed since the last drawn frame (README, Settings); "exact" is the stock
+// PPU. "auto" is the role's default and is never sent to a core: the host resolves it (RetroPlug's speed knobs: "fast"
+// under `retroplug-sdl --perf-defaults`, "exact" on every other host and in every offline render), and an explicit
+// value wins everywhere. So, unlike the tuples above, a position here is NOT the native ordinal: the native enum
+// (MesenNesConfig.hpp NesVideo) is this tuple without "auto", in order.
+export const VIDEO_VALUES = ["auto", "exact", "fast"] as const;
+export type NesVideo = (typeof VIDEO_VALUES)[number];
+
+// The triangle at timer period 0 or 1 (ultrasonic, where a tracker parks it to silence it): "hold" outputs the
+// sequencer's mean instead of stepping it every CPU cycle, cheaper and not sample-exact (one soft step per park and
+// unpark). "auto" as VIDEO_VALUES; the native enum is NesTriangle.
+export const TRIANGLE_VALUES = ["auto", "exact", "hold"] as const;
+export type NesTriangle = (typeof TRIANGLE_VALUES)[number];

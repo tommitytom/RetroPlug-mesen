@@ -18,6 +18,8 @@ import {
   CHANNEL_EXPORT_VALUES,
   FIFO_PROFILE_VALUES,
   N8_LINK_VALUES,
+  TRIANGLE_VALUES,
+  VIDEO_VALUES,
 } from "./enums";
 
 export const MESEN_ROLE: RoleType = {
@@ -44,6 +46,12 @@ export const MESEN_ROLE: RoleType = {
     // a phase-reset hack holds a 50% duty and full level and only shifts pitch.
     s5bNoise: enumField(CARTRIDGE_ACCURACY_VALUES, "n8"),
     mmc5PhaseReset: enumField(CARTRIDGE_ACCURACY_VALUES, "n8"),
+    // NES-only speed knobs (README, Settings). "auto" is what a project saves, so the choice stays with the host:
+    // RetroPlug resolves it as it builds the graph ("fast" / "hold" under `retroplug-sdl --perf-defaults`, "exact" on
+    // every other host and in every offline render), and an explicit value wins everywhere. Live. Additive: a project
+    // saved before them has neither, which reads as "auto" too.
+    video: enumField(VIDEO_VALUES, "auto"),
+    triangle: enumField(TRIANGLE_VALUES, "auto"),
     // NES-only: the level of the CARTRIDGE's own sound chip (VRC6 / VRC7 / N163 / S5B / MMC5 / FDS), as a
     // percentage of unity - never the console's 2A03. Mesen mixes each expansion chip through a per-channel
     // volume; this sets all six together, since a cart has at most one. Live.

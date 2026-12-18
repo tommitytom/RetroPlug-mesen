@@ -16,6 +16,8 @@ const DEFAULTS = {
   apuLatencyMs: 1.4,
   s5bNoise: "n8",
   mmc5PhaseReset: "n8",
+  video: "auto",
+  triangle: "auto",
   expansionVolume: 100,
   channelExportMode: "mix",
   sdRoot: "",

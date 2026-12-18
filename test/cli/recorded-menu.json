@@ -31,6 +31,18 @@
    },
    {
     "parent": "inst-system",
+    "id": "sys-nes-video",
+    "kind": "cycler",
+    "label": "Video: Auto"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-triangle",
+    "kind": "cycler",
+    "label": "Triangle: Auto"
+   },
+   {
+    "parent": "inst-system",
     "id": "sys-nes-drive-cart",
     "kind": "cycler",
     "label": "Drive Real Cart: On"
@@ -203,6 +215,58 @@
      }
     ]
    },
+   "sys-nes-video": {
+    "default": "Video: Auto",
+    "steps": [
+     {
+      "label": "Video: Exact",
+      "stored": {
+       "video": "exact"
+      },
+      "staged": []
+     },
+     {
+      "label": "Video: Fast",
+      "stored": {
+       "video": "fast"
+      },
+      "staged": []
+     },
+     {
+      "label": "Video: Auto",
+      "stored": {
+       "video": "auto"
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-triangle": {
+    "default": "Triangle: Auto",
+    "steps": [
+     {
+      "label": "Triangle: Exact",
+      "stored": {
+       "triangle": "exact"
+      },
+      "staged": []
+     },
+     {
+      "label": "Triangle: Hold",
+      "stored": {
+       "triangle": "hold"
+      },
+      "staged": []
+     },
+     {
+      "label": "Triangle: Auto",
+      "stored": {
+       "triangle": "auto"
+      },
+      "staged": []
+     }
+    ]
+   },
    "sys-nes-drive-cart": {
     "default": "Drive Real Cart: On",
     "steps": [
@@ -314,6 +378,18 @@
    },
    {
     "parent": "inst-system",
+    "id": "sys-nes-video",
+    "kind": "cycler",
+    "label": "Video: Auto"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-triangle",
+    "kind": "cycler",
+    "label": "Triangle: Auto"
+   },
+   {
+    "parent": "inst-system",
     "id": "sys-nes-drive-cart",
     "kind": "cycler",
     "label": "Drive Real Cart: On"
@@ -340,6 +416,8 @@
        "enableFm": true,
        "s5bNoise": "n8",
        "mmc5PhaseReset": "n8",
+       "video": "auto",
+       "triangle": "auto",
        "channelExportMode": "mix",
        "sdRoot": "",
        "fifo": "instant",
@@ -495,6 +573,58 @@
       "label": "Expansion Volume: Off",
       "stored": {
        "expansionVolume": 0
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-video": {
+    "default": "Video: Auto",
+    "steps": [
+     {
+      "label": "Video: Exact",
+      "stored": {
+       "video": "exact"
+      },
+      "staged": []
+     },
+     {
+      "label": "Video: Fast",
+      "stored": {
+       "video": "fast"
+      },
+      "staged": []
+     },
+     {
+      "label": "Video: Auto",
+      "stored": {
+       "video": "auto"
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-triangle": {
+    "default": "Triangle: Auto",
+    "steps": [
+     {
+      "label": "Triangle: Exact",
+      "stored": {
+       "triangle": "exact"
+      },
+      "staged": []
+     },
+     {
+      "label": "Triangle: Hold",
+      "stored": {
+       "triangle": "hold"
+      },
+      "staged": []
+     },
+     {
+      "label": "Triangle: Auto",
+      "stored": {
+       "triangle": "auto"
       },
       "staged": []
      }
