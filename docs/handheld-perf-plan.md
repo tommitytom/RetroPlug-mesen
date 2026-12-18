@@ -493,7 +493,7 @@ void NesApu::AddExpansionAudioDeltaAt(AudioChannel channel, uint32_t time, int16
   Expected: `same` for all eight. A `DIFFERS` is a porting slip: compare against
   `git -C /workspaces/handheld-perf diff 959aa31ba bd9bb6f35 -- <file>` and fix. Marker check: no output.
 - [ ] **Step 10: Gate.** Rebuild; run `build/bin/retroplug-mesen-test` (all of it), then the full gate. Expected: the
-  test binary exits 0 (its 8 GBA skips are the known ones), `ci: passed (linux-x64)`, and `git status --short test/`
+  test binary exits 0 (its 9 GBA skips are the known ones), `ci: passed (linux-x64)`, and `git status --short test/`
   clean: the MMC5 golden and every other baseline unmoved.
 - [ ] **Step 11: Commit.**
   `git add deps/mesen/Core/NES/APU/NesApu.cpp deps/mesen/Core/NES/APU/NesApu.h deps/mesen/Core/NES/BaseMapper.h deps/mesen/Core/NES/Mappers/Audio/Mmc5Audio.h deps/mesen/Core/NES/Mappers/Nintendo/MMC5.h deps/mesen/Core/NES/NesConsole.cpp && git commit -m "perf(mesen): clock MMC5 audio lazily, replaying only the cycles that change something"`

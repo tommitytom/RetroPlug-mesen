@@ -21,8 +21,28 @@ A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads i
 with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it.
 
 `retroplug-mesen-test`'s GBA cases read nanoloop from `RETROPLUG_RESOURCES_DIR` (`roms/nanoloop287d.gba` under it) and
-`SKIP` without it: they are the only Catch2 skips in that binary, so a run without the variable reports 8 skipped.
+`SKIP` without it: they are the only Catch2 skips in that binary, so a run without the variable reports 9 skipped.
 A run with it (a by-hand run, `RETROPLUG_RESOURCES_DIR=<dir> build/bin/retroplug-mesen-test`) passes them.
+
+## Settings
+
+The `mesen` role's two NES speed knobs trade exactness for headroom on a slow device (the Anbernic handheld, a
+Raspberry Pi). Each is `auto` by default, and `auto` is what a project saves: RetroPlug resolves it per host, to the
+cheaper value under `retroplug-sdl --perf-defaults` (the handheld's launcher) and to the exact one on every other host
+and in every offline render, so a project moved between machines leaves the choice to the host. An explicit value
+wins everywhere. Both are live, and the System menu shows them as `Video` and `Triangle`.
+
+- **`video`** (`auto` / `exact` / `fast`): `fast` redraws only what changed since the last drawn frame. A frame where
+  nothing changed runs the PPU event-only (the fetch pattern and timing the mapper sees are kept), and a frame where
+  only some tile rows or sprite lines changed draws those. A game that polls sprite-0 hit or sprite overflow can
+  misbehave. A cart on a mapper outside the allowlist (NROM, UxROM, CNROM, MMC5, AxROM, N163, VRC6, UNROM-512,
+  FME-7 / Sunsoft 5B, VRC7) runs exact whatever the knob says: the MMC3 family, whose IRQ counts the PPU's fetches,
+  among them. A change landing mid-frame on a line fast video was not drawing leaves that line (on MMC5, at most the
+  next too) showing the last picture for that one frame. Fast video is off while Mesen's debugger is attached.
+- **`triangle`** (`auto` / `exact` / `hold`): `hold` parks an ultrasonic triangle (timer period 0 or 1, where a
+  tracker parks it to silence it) at its midpoint instead of stepping it every CPU cycle: cheaper, with one soft
+  click when it parks or unparks (measured at -64 dB). A triangle playing notes (period 2 or more) is sample-exact
+  either way.
 
 ## The CLI tests
 

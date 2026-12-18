@@ -111,7 +111,7 @@ descriptor's `speedKnobs` (RetroPlug's API 7 `ConsoleDescriptor.speedKnobs`), so
 ### 3.4 Triangle hold
 `TriangleChannel.h`: when the timer period is 0 or 1 (ultrasonic, risa's parked triangle), output the sequencer mean
 (8) instead of stepping the sequence every CPU cycle. Not sample-exact: one brief low-frequency step per park or
-unpark, residue measured at -52 dB.
+unpark, residue measured at -64 dB.
 
 ## 4. E: PGO
 
