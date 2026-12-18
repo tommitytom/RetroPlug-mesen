@@ -68,9 +68,9 @@ target_link_libraries(retroplug-mesen
 #
 # It also holds the cases a Mesen node or core is the subject of, built directly or through the SDK's node rig: the
 # audio ring and the block thread's allocation promise, the tap, the ingress queues, the frames each console publishes,
-# the descriptors read against this package's TS (the settings oracle), the capabilities, the re-rate and the pack's
-# licence. The GBA cases need a ROM no public repo carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIP
-# without it.
+# the descriptors read against this package's TS (the settings oracle), the capabilities, the re-rate, the speed knobs,
+# fast video and triangle hold held to the stock core by twin cores (NesTwin.hpp), and the pack's licence. The GBA
+# cases need a ROM no public repo carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIP without it.
 #
 # The TS the settings oracle reads: this package's own, globbed so a new file joins the list (written only when its
 # content changed, and read at run time, so it recompiles nothing). Test files stay out: an enum declared in one is a
@@ -115,6 +115,7 @@ retroplug_add_test_binary(
              test/MesenRenderThreads.test.cpp    # a render on a reused or a parallel thread equals a direct run
              test/NesSpeedKnobs.test.cpp         # the speed knobs reach the core, live; the fast-video mapper allowlist
              test/NesTriangleHold.test.cpp       # the triangle hold: exact while it plays notes, bounded when parked
+             test/NesFastVideo.test.cpp          # fast video against the stock PPU, picture and PCM, every build
     LIBS     retroplug-mesen                 # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
