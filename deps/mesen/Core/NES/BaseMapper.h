@@ -23,6 +23,12 @@ private:
 	MirroringType _mirroringType = {};
 	string _batteryFilename;
 
+	void RpPictureMappingMoved(); //RetroPlug: fast video
+	void RpUpdateNametablePatternAlias(); //RetroPlug: fast video
+	bool RpNametablePatternAlias(); //RetroPlug: fast video
+	bool _rpNametableAliasesPattern = false; //RetroPlug: fast video
+	bool _rpNametablePatternAliasStale = true; //RetroPlug: fast video: a page may have moved before the first ask
+
 	uint16_t InternalGetPrgPageSize();
 	uint16_t InternalGetSaveRamPageSize();
 	uint16_t InternalGetWorkRamPageSize();
@@ -143,6 +149,10 @@ protected:
 	void SetPpuMemoryMapping(uint16_t startAddr, uint16_t endAddr, ChrMemoryType type, uint32_t sourceOffset, int8_t accessType);
 	void SetPpuMemoryMapping(uint16_t startAddr, uint16_t endAddr, uint8_t* sourceMemory, uint32_t sourceOffset, uint32_t sourceSize, int8_t accessType = -1);
 	void RemovePpuMemoryMapping(uint16_t startAddr, uint16_t endAddr);
+	//RetroPlug: fast video: true for a mapper that reports its own picture changes to the PPU (MMC5, from its registers,
+	//because it also swaps CHR banks itself on every line for 8x16 sprites), which turns off the generic report
+	//(RpPictureMappingMoved) a CHR or nametable page that moves makes.
+	virtual bool RpReportsOwnPictureChanges() { return false; }
 
 	bool HasBattery();
 	virtual void LoadBattery();
@@ -221,6 +231,16 @@ public:
 	// and restarts its stamps when the APU starts a new frame (ExpansionAudioFrameEnd). No-ops for every other mapper.
 	virtual void FlushExpansionAudio() {}
 	virtual void ExpansionAudioFrameEnd() {}
+	// RetroPlug: fast video: whether the line the PPU is on is rendering while it runs event-only. A mapper that counts
+	// PPU reads to tell rendering from idle (MMC5) would otherwise read a lite line's sparse fetches as an idle PPU.
+	virtual void SetPpuLiteBusy(bool busy) { (void)busy; }
+	// RetroPlug: fast video: true for a mapper that counts the PPU's nametable fetches to choose banks within a line
+	// (MMC5: its 8x16 sprite banks and vertical split), which an event-only stretch of a line starves.
+	virtual bool RpCountsPpuFetches() { return false; }
+	// RetroPlug: fast video: whether a $2007 write to nametable address `addr` can show on lines other than the tile
+	// row the main scroll maps it to (MMC5: a nametable in ExRAM, which its vertical split also draws, scrolled apart;
+	// any mapper: a nametable page that is also mapped as pattern data, see RpNametablePatternAlias).
+	virtual bool RpNametableWriteReachesOtherRows(uint16_t addr) { (void)addr; return RpNametablePatternAlias(); }
 	
 	__forceinline bool HasVramAddressHook() { return _hasVramAddressHook; }
 	virtual void NotifyVramAddressChange(uint16_t addr);

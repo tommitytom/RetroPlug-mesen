@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -156,11 +157,19 @@ public:
     void setTriangle(std::uint32_t mode);
     // Whether the triangle channel is told to hold its output (triangle Hold). For tests / introspection.
     bool triangleHoldActive() const;
+    // Whether the PPU plans its frames fast from its next frame on: video Fast, the loaded mapper on the allowlist, and
+    // a PPU that runs it (the default one: not an HD pack's, which records per-pixel tile data a lite frame would not
+    // produce, nor the NSF player's) with the Mesen debugger detached. For tests / introspection.
+    bool fastVideoActive() const;
     // The iNES mappers fast video may run on: those whose IRQ, if they have one, is not derived from PPU fetches
     // (NROM 0, UxROM 2, CNROM 3, AxROM 7, N163 19, VRC6 24/26, UNROM-512 30, FME-7 69, VRC7 85), and MMC5 (5), whose
     // fetch-derived scanline IRQ the PPU keeps on its dot through BaseMapper::SetPpuLiteBusy. Not the MMC3 family,
     // which counts A12.
     static bool fastVideoMapperAllowed(std::uint16_t mapperId);
+    // Fast video's frames since power-on: {lite, full, partial, lite frames a mid-frame change turned partial}, and the
+    // kind of the frame in progress (0 lite, 1 full, 2 partial). For tests / introspection.
+    std::array<std::uint32_t, 4> videoFrameCounts() const;
+    std::uint8_t                 videoFrameKind() const;
     // Arm/disarm the per-channel tap AFTER construct, so a plugin routing change (Engine::syncTap)
     // can reach the split modes without rebuilding the core the way setRegion does — a routing flip must
     // not reset a playing game. Same modes as MesenNesConfig::channelExportMode (0 = off/Mix, 1 = pins,
@@ -278,4 +287,9 @@ private:
     struct PendingNesButton { std::uint8_t button; bool down; };
     rp::FixedQueue<PendingNesButton>  pendingButtons_{rp::kPressInput};
     std::uint64_t                     pressesAccepted_ = 0;
+    // A writable view of PPU memory was handed out through getMemory (a test or a debug tool, on any thread): a write
+    // through it bypasses the PPU's own change tracking, so prepareForBlock hands it to fast video on the block thread.
+    // Every caller takes the view for the write it makes (SystemCapabilities' writeMemory), so the write lands before
+    // the next block.
+    std::atomic<bool>                 pictureTouched_{false};
 };

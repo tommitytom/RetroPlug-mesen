@@ -1,4 +1,5 @@
 #pragma once
+#include <array> //RetroPlug: fast video: Run's event-dot table
 
 #include "pch.h"
 #include "Utilities/ISerializable.h"
@@ -86,6 +87,15 @@ protected:
 
 	void UpdateApuStatus();
 
+	//RetroPlug: fast video: see BaseNesPpu's _rpFrameKind.
+	void RpPlanFrame();
+	void RpPlanLine();
+	void RpNoteVramWrite(uint8_t value);
+	void RpResetFastVideo();
+	void RpSeedDrawBuffer();
+	void RpMidFrame() override;
+	void RpCatchUpSpriteEvaluation();
+
 	PpuRegisters GetRegisterID(uint16_t addr)
 	{
 		if(addr == 0x4014) {
@@ -102,6 +112,7 @@ protected:
 	void Serialize(Serializer& s) override;
 
 public:
+	bool RpFastVideoOn() override; //RetroPlug: fast video
 	NesPpu(NesConsole* console);
 	virtual ~NesPpu();
 
@@ -140,6 +151,27 @@ public:
 template<class T>
 void NesPpu<T>::Run(uint64_t runTo)
 {
+	if(_rpFast) {
+		//RetroPlug: fast video: on an event-only line (vblank lines are event-only too: they draw nothing, see
+		//RpPlanLine), a dot that is not one ProcessScanlineImpl's event-only branch acts on, nor 340 where Exec wraps the
+		//line, only advances _cycle - unless a register write is pending (_needStateUpdate).
+		static constexpr auto kLiteEvent = [] {
+			std::array<bool, 342> e{};
+			for(int c : { 1, 3, 8, 9, 256, 257, 280, 328, 336, 337, 339, 340, 341 }) {
+				e[c] = true;
+			}
+			return e;
+		}();
+		do {
+			if(_rpLiteLine && !_needStateUpdate && !kLiteEvent[_cycle + 1]) {
+				_cycle++;
+			} else {
+				Exec();
+			}
+			_masterClock += _masterClockDivider;
+		} while(_masterClock + _masterClockDivider <= runTo);
+		return;
+	}
 	do {
 		//Always need to run at least once, check condition at the end of the loop (slightly faster)
 		Exec();

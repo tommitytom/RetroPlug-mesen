@@ -77,6 +77,12 @@ float nesGain(float userDb) {
     return userDb > -90.0f ? dbToLin(userDb + kNesMakeupDb) : 0.0f;
 }
 
+// The console's PPU, where fast video's bookkeeping lives; null before activation.
+BaseNesPpu* nesPpuOf(Emulator* emu) {
+    auto* console = emu ? dynamic_cast<NesConsole*>(emu->GetConsole().get()) : nullptr;
+    return console ? console->GetPpu() : nullptr;
+}
+
 // NES NTSC palette (matches the legacy Mesen integration so colors don't
 // drift between old and new builds).
 constexpr uint32_t kNesPalette[64] = {
@@ -275,6 +281,9 @@ void MesenNesSystem::onActivate(double sampleRate) {
             if (offset + len > static_cast<std::uint64_t>(info.Size)) return false;
             if (data == nullptr) return true;  // validation only: the range is backed, so write nothing
             std::memcpy(static_cast<std::uint8_t*>(info.Memory) + offset, data, len);
+            // CHR-RAM written behind the PPU's back is picture fast video did not see change. The FIFO command runs
+            // inside the CPU's write, on the emulation thread.
+            if (BaseNesPpu* ppu = nesPpuOf(emu)) ppu->RpMarkDirty();
             return true;
         });
 
@@ -379,7 +388,13 @@ void MesenNesSystem::setGainDb(float dB, bool immediate) {
 void MesenNesSystem::setRemoveSpriteLimit(bool on) {
     config_.removeSpriteLimit = on;
     // Live: the PPU re-reads this from the config reference every scanline.
-    if (emu_) emu_->GetSettings()->GetNesConfig().RemoveSpriteLimit = on;
+    if (!emu_) return;
+    bool& limit = emu_->GetSettings()->GetNesConfig().RemoveSpriteLimit;
+    if (limit == on) return;
+    limit = on;
+    // It changes which sprites a line draws: fast video draws from here on (apply() runs on the block thread, the
+    // emulation's).
+    if (BaseNesPpu* ppu = nesPpuOf(emu_.get())) ppu->RpMarkDirty();
 }
 
 void MesenNesSystem::setRegion(std::uint32_t region) {
@@ -446,6 +461,24 @@ void MesenNesSystem::applySpeedKnobs() {
 
 bool MesenNesSystem::triangleHoldActive() const {
     return emu_ && emu_->GetSettings()->GetNesConfig().RpTriangleHold;
+}
+
+bool MesenNesSystem::fastVideoActive() const {
+    // The PPU's own test, the one each frame's plan makes (NesPpu::RpPlanFrame), not the knob alone.
+    BaseNesPpu* ppu = nesPpuOf(emu_.get());
+    return ppu && ppu->RpFastVideoOn();
+}
+
+std::array<std::uint32_t, 4> MesenNesSystem::videoFrameCounts() const {
+    const BaseNesPpu* ppu = nesPpuOf(emu_.get());
+    if (!ppu) return {0, 0, 0, 0};
+    const std::uint32_t* c = ppu->RpFrameCounts();
+    return {c[0], c[1], c[2], ppu->RpConversions()};
+}
+
+std::uint8_t MesenNesSystem::videoFrameKind() const {
+    const BaseNesPpu* ppu = nesPpuOf(emu_.get());
+    return ppu ? ppu->RpCurrentFrameKind() : 1;
 }
 
 bool MesenNesSystem::fastVideoMapperAllowed(std::uint16_t mapperId) {
@@ -615,6 +648,10 @@ void MesenNesSystem::prepareForBlock(const AudioBlockInfo& /*info*/) {
 
     auto* console = dynamic_cast<NesConsole*>(emu_->GetConsole().get());
     if (!console) return;
+
+    if (pictureTouched_.exchange(false, std::memory_order_acq_rel)) {
+        if (BaseNesPpu* ppu = console->GetPpu()) ppu->RpMarkDirty();
+    }
 
     // Apply pending button transitions to NES controller 0 before InputPolled.
     if (!pendingButtons_.empty()) {
@@ -848,6 +885,11 @@ bool MesenNesSystem::captureStateSnapshot(std::vector<std::uint8_t>& dst) {
 
 rp::MemoryAccessor MesenNesSystem::getMemory(rp::MemoryType type, rp::AccessType access) {
     if (!emu_) return rp::MemoryAccessor{};
+    // Fast video tracks picture changes at the PPU's own doors; a writable view of PPU memory is another door.
+    if (access != rp::AccessType::Read &&
+        (type == rp::MemoryType::OAM || type == rp::MemoryType::NametableRam || type == rp::MemoryType::Vram)) {
+        pictureTouched_.store(true, std::memory_order_release);
+    }
 
     ::MemoryType native;
     switch (type) {

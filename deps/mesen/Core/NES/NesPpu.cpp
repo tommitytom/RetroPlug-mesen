@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include <type_traits> //RetroPlug: fast video: RpPlanFrame's PPU-kind check
+
 #include "Utilities/Serializer.h"
 
 #include "NES/NesPpu.h"
@@ -84,8 +86,13 @@ template<class T> void NesPpu<T>::Reset(bool softReset)
 	_enableOamDecay = _console->GetNesConfig().EnableOamDecay;
 
 	if(softReset && _settings->GetNesConfig().DisablePpuReset) {
+		//RetroPlug: fast video: the PPU runs on where it was, but the rest of the console's reset (the mapper's) may
+		//have changed what it draws: a mid-frame change.
+		RpMarkDirty();
 		return;
 	}
+
+	RpResetFastVideo(); //RetroPlug: fast video
 
 	_preventVblFlag = false;
 
@@ -405,8 +412,262 @@ template<class T> uint8_t NesPpu<T>::ReadRam(uint16_t addr)
 	return ApplyOpenBus(openBusMask, returnValue);
 }
 
+//RetroPlug: fast video: plan the frame at the start of its pre-render line, where its picture begins. With fast video
+//off (or the Mesen debugger attached, so breakpoints, traces and the event viewer see the stock PPU) every frame is
+//full and the bookkeeping below is not kept, so the first fast frame after it is a full one. Otherwise a frame is full
+//when anything it is drawn from changed since the last drawn frame (the signature, OAM, a dirty mark) or 60 frames
+//have passed since the last full one; else it is lite. A frame whose only changes are nametable rows (RpNoteVramWrite)
+//or sprites is partial: it draws the lines showing them, over the last picture.
+template<class T> void NesPpu<T>::RpPlanFrame()
+{
+	_rpFast = RpFastVideoOn();
+	_rpLiteLine = false;
+	_rpNoDraw = false;
+	if(!_rpFast) {
+		_rpFrameKind = RpFrame::Full;
+		_rpDirty = true;
+		_mapper->SetPpuLiteBusy(false);
+	} else {
+		const uint8_t sig[6] = {
+			(uint8_t)_tmpVideoRamAddr, (uint8_t)(_tmpVideoRamAddr >> 8), _xScroll, _rpCtrlRaw, _rpMaskRaw, _spriteRamAddr
+		};
+		const bool sameSig = memcmp(sig, _rpLastSig, sizeof(sig)) == 0;
+		const bool oamChanged = memcmp(_spriteRam, _rpLastOam, sizeof(_rpLastOam)) != 0;
+		//A coarse Y of 30 or 31 scrolls into the attribute bytes, where screen line y no longer shows nametable row
+		//(scroll + y) / 8, so a row change there is planned as a full frame.
+		const bool scrollInAttributes = ((_tmpVideoRamAddr >> 5) & 0x1F) >= 30;
+		//A partial frame starts from the last published picture, so without one it is full.
+		if(!sameSig || _rpDirty || _rpFramesSinceFull >= 60 || (_rpAnyRowDirty && scrollInAttributes) || !_rpLastPublished) {
+			_rpFrameKind = RpFrame::Full;
+		} else if(_rpAnyRowDirty || oamChanged) {
+			_rpFrameKind = RpFrame::Partial;
+			memset(_rpLineFull, 0, sizeof(_rpLineFull));
+			bool need[240] = {};
+			//A sprite that changed reaches the lines it covered and the lines it covers now, which includes every line
+			//where it changes which eight sprites win.
+			if(oamChanged) {
+				const uint32_t height = _control.LargeSprites ? 16 : 8;
+				for(uint32_t i = 0; i < 64; i++) {
+					const uint8_t* now = &_spriteRam[i * 4];
+					const uint8_t* was = &_rpLastOam[i * 4];
+					if(memcmp(now, was, 4) == 0) {
+						continue;
+					}
+					for(const uint8_t* sprite : { now, was }) {
+						for(uint32_t y = (uint32_t)sprite[0] + 1; y <= (uint32_t)sprite[0] + height && y < 240; y++) {
+							need[y] = true;
+						}
+					}
+				}
+			}
+			//Screen line y shows nametable row ((coarse Y * 8 + fine Y + y) mod 240) / 8: v starts the frame as t, and a
+			//scroll write while the frame is drawn makes it draw every later line anyway (WriteRam).
+			const uint32_t y0 = ((_tmpVideoRamAddr >> 5) & 0x1F) * 8 + ((_tmpVideoRamAddr >> 12) & 0x07);
+			for(uint32_t y = 0; y < 240; y++) {
+				if(_rpRowDirty[((y0 + y) % 240) >> 3]) {
+					need[y] = true;
+				}
+			}
+			//A drawn line needs the line before it as a prep line at least.
+			for(uint32_t y = 0; y < 240; y++) {
+				if(need[y]) {
+					_rpLineFull[y + 1] = 2;
+					if(_rpLineFull[y] == 0) {
+						_rpLineFull[y] = 1;
+					}
+				}
+			}
+		} else {
+			_rpFrameKind = RpFrame::Lite;
+		}
+		if(_rpFrameKind != RpFrame::Lite) {
+			memcpy(_rpLastSig, sig, sizeof(sig));
+			memcpy(_rpLastOam, _spriteRam, sizeof(_rpLastOam));
+			_rpDirty = false;
+			memset(_rpRowDirty, 0, sizeof(_rpRowDirty));
+			_rpAnyRowDirty = false;
+		}
+	}
+	_rpFramesSinceFull = _rpFrameKind == RpFrame::Full ? 0 : _rpFramesSinceFull + 1;
+	_rpFrameCounts[(int)_rpFrameKind]++;
+}
+
+//RetroPlug: fast video: the test each frame's plan makes. Only the default PPU: an HD pack's PPU (and its builder)
+//records per-pixel tile data a lite frame would not, and the NSF player's draws nothing. A VS system (mapper 99) never
+//gets here with fast video on: it is off MesenNesSystem::fastVideoMapperAllowed's list.
+template<class T> bool NesPpu<T>::RpFastVideoOn()
+{
+	return std::is_same<T, DefaultNesPpu>::value && _settings->GetNesConfig().RpFastVideo && !_emu->IsDebugging();
+}
+
+//RetroPlug: fast video: the line's mode, from the frame's plan, at its dot 0. Lines from 240 on draw nothing in any
+//frame, so they are event-only too (Run steps their dots), except where a PAL PPU refreshes OAM (Exec, from
+//_palSpriteEvalScanline on), which runs every dot.
+template<class T> void NesPpu<T>::RpPlanLine()
+{
+	const bool visible = _scanline < 240;
+	const bool palOamRefresh = _region == ConsoleRegion::Pal && _scanline >= (int32_t)_palSpriteEvalScanline;
+	_rpLiteLine = visible
+		? _rpFrameKind == RpFrame::Lite || (_rpFrameKind == RpFrame::Partial && _rpLineFull[_scanline + 1] == 0)
+		: !palOamRefresh;
+	_rpNoDraw = visible && _scanline >= 0 && _rpFrameKind == RpFrame::Partial && _rpLineFull[_scanline + 1] == 1;
+	_rpLineStartedLite = _rpLiteLine;
+	_rpConvertedAt = 0;
+}
+
+//RetroPlug: fast video: a reset or a loaded state leaves nothing the plan knew true: the rest of this frame is the
+//stock PPU and the next is drawn in full. A lite frame in progress first moves to a buffer of its own seeded with the
+//last picture (RpSeedDrawBuffer), as RpMidFrame does, so the lines it has passed show that picture.
+template<class T> void NesPpu<T>::RpResetFastVideo()
+{
+	//In vblank (line 240 on) the lite frame was already sent and its buffer is the published picture, all of whose
+	//lines it shows: nothing is drawn into it before the next frame swaps buffers, so there is nothing to seed.
+	if(_rpFrameKind == RpFrame::Lite && _scanline < 240) {
+		RpSeedDrawBuffer();
+	}
+	_rpDirty = true;
+	_rpFrameKind = RpFrame::Full;
+	_rpLiteLine = false;
+	_rpNoDraw = false;
+	_mapper->SetPpuLiteBusy(false);
+}
+
+//RetroPlug: fast video: a lite frame runs in the last published picture's own buffer (ProcessScanlineFirstCycle),
+//which already holds every line of it. Before such a frame draws anything it moves to the other buffer, seeded with
+//that picture, so the published one stays the previous buffer, as on the stock PPU.
+template<class T> void NesPpu<T>::RpSeedDrawBuffer()
+{
+	if(_rpLastPublished && _currentOutputBuffer == _rpLastPublished) {
+		uint16_t* other = (_currentOutputBuffer == _outputBuffers[0]) ? _outputBuffers[1] : _outputBuffers[0];
+		memcpy(other, _rpLastPublished, NesConstants::ScreenPixelCount * sizeof(uint16_t));
+		_currentOutputBuffer = other;
+	}
+}
+
+//RetroPlug: fast video: a $2007 write outside the lines being drawn changes the picture only if it changes a byte, and
+//only the lines it can reach.
+template<class T> void NesPpu<T>::RpNoteVramWrite(uint8_t value)
+{
+	const uint16_t a = _ppuBusAddress & 0x3FFF;
+	const uint8_t before = a >= 0x3F00 ? ReadPaletteRam(a) : _mapper->DebugReadVram(a, true);
+	const uint8_t after = a >= 0x3F00 ? (uint8_t)(value & 0x3F) : value;
+	if(before == after) {
+		return;
+	}
+	if(a >= 0x2000 && a < 0x3F00 && !_mapper->RpNametableWriteReachesOtherRows(a)) {
+		//A nametable byte reaches the one tile row showing it, an attribute byte the four rows its 32x32 area covers, in
+		//whichever nametable: all four map onto the same rows.
+		const uint16_t offset = a & 0x3FF;
+		if(offset < 0x3C0) {
+			_rpRowDirty[offset >> 5] = true;
+		} else {
+			const uint32_t attributeRow = (offset - 0x3C0) >> 3;
+			for(uint32_t row = attributeRow * 4; row < attributeRow * 4 + 4 && row < 30; row++) {
+				_rpRowDirty[row] = true;
+			}
+		}
+		_rpAnyRowDirty = true;
+		//A $2007 write reaches here only on vblank's lines (any write on lines -1..239 marks the frame dirty instead,
+		//see WriteRam), so the row is the next frame's to draw: RpPlanFrame draws every line showing it, and the line
+		//before each as a prep line.
+	} else {
+		//Palette RAM, pattern memory (CHR-RAM) and a nametable the mapper also draws elsewhere reach every line.
+		RpMarkDirty();
+	}
+}
+
+//RetroPlug: fast video: a picture-affecting change while lines -1..239 run. A lite frame becomes a partial one seeded
+//with the last picture (it was never going to be drawn, so its buffer does not hold it), and every line after the
+//change is drawn. The line in progress, if it was event-only, runs in full from here without pixels: its own pixels up
+//to here are the last picture's, and the rest cannot be drawn, its tiles having been fetched event-only, so it shows
+//the last picture for this frame (the next one is full: RpMarkDirty). Its sprite evaluation, which picks the NEXT
+//line's sprites over dots 1-256, reads only OAM, so it is replayed up to this dot while rendering is on. From dot 257
+//on the line also fetched the next line's sprites (257-320) and first two tiles (321-336) event-only, so after that
+//point (at any point, on a mapper that counts fetches) the next line is a prep line too and drawing resumes after it.
+template<class T> void NesPpu<T>::RpMidFrame()
+{
+	if(!_rpFast || _rpFrameKind == RpFrame::Full || _scanline >= 239) {
+		//Line 239 has no later line to draw, but if it runs event-only the rest of it runs stock without pixels (it
+		//shows the last picture), so a change such as rendering turned off reaches what the mapper sees on the stock dot.
+		if(_rpLiteLine && _scanline < 240) {
+			_rpLiteLine = false;
+			_rpNoDraw = true;
+			_mapper->SetPpuLiteBusy(false);
+		}
+		return;
+	}
+	if(_rpFrameKind == RpFrame::Lite) {
+		RpSeedDrawBuffer();
+		memset(_rpLineFull, 0, sizeof(_rpLineFull));
+		_rpFrameCounts[(int)RpFrame::Lite]--;
+		_rpConversions++;
+		_rpFrameKind = RpFrame::Partial;
+	}
+	const int line = _scanline + 1; //_rpLineFull's index of the line in progress
+	if(_rpLiteLine) {
+		_rpLiteLine = false;
+		_rpConvertedAt = (uint16_t)_cycle;
+		if(_rpLineFull[line] == 0) {
+			_rpLineFull[line] = 1;
+		}
+		if(_scanline >= 0 && _cycle >= 1 && _cycle <= 256) {
+			RpCatchUpSpriteEvaluation();
+		}
+	}
+	//A mapper that counts the PPU's nametable fetches to pick banks within a line (MMC5: the 8x16 sprite banks and the
+	//vertical split, from _splitTileNumber) saw too few of them on the event-only part of this line, so the rest of it
+	//fetches the next line's sprites and first tiles from the wrong banks: for such a mapper every conversion is late.
+	//So is one that turns rendering on at dots 65-256 with it off: the replay above did nothing
+	//(ProcessSpriteEvaluation returns at once with rendering off), so the full run resumes from this core's evaluation
+	//state, whose last evaluated line can be a frame behind the stock PPU's (it evaluated every line of the lite frames
+	//this core skipped), and the next line's sprites would not be the stock ones. The pre-render line is not this case:
+	//neither core evaluates sprites on it, and line 0 is the prep line below, whose evaluation starts from a full reset
+	//at dot 65.
+	const bool late = _rpLineStartedLite && (_mapper->RpCountsPpuFetches() ||
+		(_scanline >= 0 && !IsRenderingEnabled() && _cycle >= 65) ||
+		_rpConvertedAt >= (_scanline >= 0 ? 257 : 321));
+	if(late && _rpLineFull[line + 1] == 0) {
+		_rpLineFull[line + 1] = 1;
+	}
+	for(int y = _scanline + (late ? 2 : 1); y < 240; y++) {
+		_rpLineFull[y + 1] = 2;
+	}
+	_rpNoDraw = _scanline >= 0 && _rpLineFull[line] == 1;
+	_mapper->SetPpuLiteBusy(false);
+}
+
+//RetroPlug: fast video: the sprite evaluation an event-only line skipped, dots 1 to the current one, run now. It reads
+//OAM and writes the secondary OAM and its own counters, nothing the mapper or VRAM sees.
+template<class T> void NesPpu<T>::RpCatchUpSpriteEvaluation()
+{
+	const uint32_t now = _cycle;
+	for(uint32_t c = 1; c <= now; c++) {
+		_cycle = c;
+		ProcessSpriteEvaluation();
+	}
+	_cycle = now;
+}
+
 template<class T> void NesPpu<T>::WriteRam(uint16_t addr, uint8_t value)
 {
+	//RetroPlug: fast video: the raw $2000/$2001 values are part of a frame's signature (RpPlanFrame). With fast video
+	//on, any PPU register write while lines -1..239 run (with rendering off a visible pixel is the backdrop, or the
+	//palette entry the VRAM address points at; with it on, a raster effect or a late update) can change what the rest of
+	//the frame shows, which a frame-start plan cannot see: every later line is drawn, and the next frame in full. A $2007
+	//write is compared with what it overwrites instead, so a write that changes no byte moves nothing.
+	const PpuRegisters rpReg = GetRegisterID(addr);
+	if(rpReg == PpuRegisters::Control) {
+		_rpCtrlRaw = value;
+	} else if(rpReg == PpuRegisters::Mask) {
+		_rpMaskRaw = value;
+	}
+	if(_rpFast) {
+		if(_scanline < 240 && rpReg != PpuRegisters::Status) {
+			RpMarkDirty();
+		} else if(rpReg == PpuRegisters::VideoMemoryData) {
+			RpNoteVramWrite(value);
+		}
+	}
 	if(addr != 0x4014) {
 		SetOpenBus(0xFF, value);
 	}
@@ -507,6 +768,14 @@ template<class T> void NesPpu<T>::WriteRam(uint16_t addr, uint8_t value)
 
 		default:
 			break;
+	}
+
+	//RetroPlug: fast video: the stock PPU zeroes OAMADDR on every dot 257-320 of a rendering line, a lite line only at
+	//257 (Run steps over the rest). A $2003 / $2004 write (OAM DMA's included) landing after 257 would keep its value on
+	//a lite line where the stock one is zeroed at the next dot, and a later $2004 access or DMA would use it: zero it
+	//now.
+	if(_rpLiteLine && _scanline < 240 && _cycle >= 257 && _cycle < 320 && IsRenderingEnabled()) {
+		_spriteRamAddr = 0;
 	}
 }
 
@@ -868,6 +1137,97 @@ template<class T> uint8_t NesPpu<T>::GetPixelColor()
 template<class T> void NesPpu<T>::ProcessScanlineImpl()
 {
 	//Only called for cycle 1+
+	//RetroPlug: fast video: an event-only line keeps what the CPU and the mapper observe without pixels: the nametable
+	//fetches at dots 1, 9, 337 and 339 and the attribute fetch at 3 (MMC5 detects a scanline from three identical
+	//nametable reads then the attribute read, and is in frame from the next nametable fetch), the scroll increments and
+	//copies, the pre-render line's vblank clear and its OAMADDR copy, OAMADDR's reset at 257, and the odd-frame skip. No
+	//pattern or attribute data, no pixels, no sprite evaluation or sprite fetches. It all happens on a handful of dots,
+	//which Run steps between; of the 32 horizontal increments the first is made at 8, for the fetch at 9, and the other
+	//31 together at 256, as nothing reads v between the fetches kept here.
+	if(_rpLiteLine) {
+		const bool rendering = IsRenderingEnabled();
+		switch(_cycle) {
+			case 1:
+				if(_scanline < 0) {
+					_statusFlags.VerticalBlank = false;
+					_console->GetCpu()->ClearNmiFlag();
+					//The pre-render line's OAMADDR copy (dots 1-8 of the stock PPU) at once: nothing touches OAM in
+					//between.
+					if(_spriteRamAddr >= 0x08 && rendering && !_settings->GetNesConfig().DisableOamAddrBug) {
+						for(uint8_t i = 0; i < 8; i++) {
+							WriteSpriteRam(i, ReadSpriteRam((_spriteRamAddr & 0xF8) + i));
+						}
+					}
+				}
+				if(rendering) {
+					uint8_t tileIndex = ReadVram(GetNameTableAddr());
+					_tile.TileAddr = (tileIndex << 4) | (_videoRamAddr >> 12) | _control.BackgroundPatternAddr;
+				}
+				break;
+			case 3:
+				if(rendering) {
+					ReadVram(GetAttributeAddr());
+					//A mapper that tells rendering from idle by PPU reads (MMC5: no read for 3 CPU cycles drops its
+					//in-frame flag) is told the line is rendering from here to 337, the stretch where the stock PPU
+					//reads every 2 dots and this line reads nothing. Outside it the reads kept here are close enough to
+					//keep it alive themselves, so the flag drops exactly where the stock one does.
+					_mapper->SetPpuLiteBusy(true);
+				}
+				break;
+			case 8:
+				if(_prevRenderingEnabled) {
+					IncHorizontalScrolling();
+				}
+				break;
+			case 9:
+				//The line's second nametable fetch, where MMC5 turns its in-frame flag on after the line start it
+				//detected at dot 3 (the CPU sees it in $5204 and in what an ExRAM write stores).
+				if(rendering) {
+					uint8_t tileIndex = ReadVram(GetNameTableAddr());
+					_tile.TileAddr = (tileIndex << 4) | (_videoRamAddr >> 12) | _control.BackgroundPatternAddr;
+				}
+				break;
+			case 256:
+				//The rest of the 32 horizontal increments (the first was at 8).
+				if(_prevRenderingEnabled) {
+					for(int i = 0; i < 31; i++) {
+						IncHorizontalScrolling();
+					}
+					IncVerticalScrolling();
+				}
+				break;
+			case 257:
+				if(_prevRenderingEnabled) {
+					_videoRamAddr = (_videoRamAddr & ~0x041F) | (_tmpVideoRamAddr & 0x041F);
+				}
+				if(rendering) {
+					_spriteRamAddr = 0;
+				}
+				break;
+			case 280:
+				if(rendering && _scanline == -1) {
+					_videoRamAddr = (_videoRamAddr & ~0x7BE0) | (_tmpVideoRamAddr & 0x7BE0);
+				}
+				break;
+			case 328:
+			case 336:
+				if(_prevRenderingEnabled) {
+					IncHorizontalScrolling();
+				}
+				break;
+			case 337:
+			case 339:
+				_mapper->SetPpuLiteBusy(false);
+				if(rendering) {
+					_tile.TileAddr = ReadVram(GetNameTableAddr());
+					if(_scanline == -1 && _cycle == 339 && (_frameCount & 0x01) && _region == ConsoleRegion::Ntsc && GetPpuModel() == PpuModel::Ppu2C02) {
+						_cycle = 340;
+					}
+				}
+				break;
+		}
+		return;
+	}
 	if(_cycle <= 256) {
 		LoadTileInfo();
 
@@ -879,7 +1239,11 @@ template<class T> void NesPpu<T>::ProcessScanlineImpl()
 		}
 
 		if(_scanline >= 0) {
-			((T*)this)->DrawPixel();
+			//RetroPlug: fast video: a prep line runs in full but its pixels would be wrong (its own first tiles and
+			//sprites came from an event-only line), so it writes none.
+			if(!_rpNoDraw) {
+				((T*)this)->DrawPixel();
+			}
 			ShiftTileRegisters();
 
 			//"Secondary OAM clear and sprite evaluation do not occur on the pre-render line"
@@ -1201,6 +1565,7 @@ template<class T> void NesPpu<T>::SendFrame()
 	_renderedFrame.SetInputData(_console->GetControlManager()->GetPortStates());
 	_renderedFrame.Data = frameData; //HD packs
 
+	//RetroPlug: fast video: a VS system (mapper 99) is off fast video's mapper list, so every frame it sends is full.
 	if(_console->GetVsMainConsole() || _console->GetVsSubConsole()) {
 		SendFrameVsDualSystem();
 		if(_console->IsVsMainConsole()) {
@@ -1208,7 +1573,12 @@ template<class T> void NesPpu<T>::SendFrame()
 		}
 	} else {
 		bool forRewind = _emu->GetRewindManager()->IsRewinding();
-		_emu->GetVideoDecoder()->UpdateFrame(_renderedFrame, forRewind, forRewind);
+		//RetroPlug: fast video: a lite frame drew nothing, and its picture is the one already published: the decoder
+		//(and the system's frame buffer behind it) keeps that one, version and all.
+		if(_rpFrameKind != RpFrame::Lite) {
+			_emu->GetVideoDecoder()->UpdateFrame(_renderedFrame, forRewind, forRewind);
+			_rpLastPublished = _currentOutputBuffer;
+		}
 		_emu->ProcessEndOfFrame();
 	}
 
@@ -1377,6 +1747,7 @@ template<class T> void NesPpu<T>::ProcessScanlineFirstCycle()
 	if(++_scanline > _vblankEnd) {
 		_lastUpdatedPixel = -1;
 		_scanline = -1;
+		RpPlanFrame(); //RetroPlug: fast video: the frame's plan, where its picture begins
 
 		//Force prerender scanline sprite fetches to load the dummy $FF tiles (fixes shaking in Ninja Gaiden 3 stage 1 after beating boss)
 		_spriteCount = 0;
@@ -1388,6 +1759,11 @@ template<class T> void NesPpu<T>::ProcessScanlineFirstCycle()
 		_emu->ProcessEvent(EventType::StartFrame);
 
 		UpdateMinimumDrawCycles();
+	}
+
+	//RetroPlug: fast video: the line's mode.
+	if(_rpFast) {
+		RpPlanLine();
 	}
 
 	UpdateApuStatus();
@@ -1404,8 +1780,19 @@ template<class T> void NesPpu<T>::ProcessScanlineFirstCycle()
 			_statusFlags.Sprite0Hit = false;
 			_allowFullPpuAccess = true;
 
-			//Switch to alternate output buffer (VideoDecoder may still be decoding the last frame buffer)
-			_currentOutputBuffer = (_currentOutputBuffer == _outputBuffers[0]) ? _outputBuffers[1] : _outputBuffers[0];
+			//RetroPlug: fast video: a lite frame draws nothing and shows the last published picture, so it runs in that
+			//picture's buffer: what reads the buffer in progress (a Zapper's light sense, the savestate screenshot) finds
+			//the lines the stock PPU has drawn by then (the same picture). RpSeedDrawBuffer moves it if it starts drawing.
+			if(_rpFast && _rpFrameKind == RpFrame::Lite && _rpLastPublished) {
+				_currentOutputBuffer = _rpLastPublished;
+			} else {
+				//Switch to alternate output buffer (VideoDecoder may still be decoding the last frame buffer)
+				_currentOutputBuffer = (_currentOutputBuffer == _outputBuffers[0]) ? _outputBuffers[1] : _outputBuffers[0];
+				//RetroPlug: fast video: a partial frame draws over the last published picture.
+				if(_rpFast && _rpFrameKind == RpFrame::Partial && _rpLastPublished && _rpLastPublished != _currentOutputBuffer) {
+					memcpy(_currentOutputBuffer, _rpLastPublished, NesConstants::ScreenPixelCount * sizeof(uint16_t));
+				}
+			}
 			_emu->AddDebugEvent<CpuType::Nes>(DebugEventType::BgColorChange);
 		} else if(_prevRenderingEnabled) {
 			if(_scanline > 0 || (!(_frameCount & 0x01) || _region != ConsoleRegion::Ntsc || GetPpuModel() != PpuModel::Ppu2C02)) {
@@ -1596,6 +1983,7 @@ template<class T> void NesPpu<T>::Serialize(Serializer& s)
 		_lastUpdatedPixel = -1;
 
 		UpdateApuStatus();
+		RpResetFastVideo(); //RetroPlug: fast video
 	}
 }
 

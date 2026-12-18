@@ -1,5 +1,6 @@
 #pragma once
 #include "pch.h"
+#include "NES/BaseNesPpu.h" //RetroPlug: fast video
 #include "NES/BaseMapper.h"
 #include "NES/NesConsole.h"
 #include "NES/NesCpu.h"
@@ -66,6 +67,13 @@ private:
 	uint8_t _ppuIdleCounter = 0;
 	uint16_t _lastPpuReadAddr = 0;
 	uint8_t _ntReadCounter = 0;
+	//RetroPlug: fast video: see BaseMapper::SetPpuLiteBusy.
+	bool _ppuLiteBusy = false;
+	//RetroPlug: fast video: the last value written to each register the picture is drawn from ($5101, $5104-$5107,
+	//$5120-$5130, $5200-$5202; slot = low 6 address bits, plus 0x40 for $52xx), so only a write that changes one dirties
+	//it. Forgotten on a reset and a state load, where the registers move under it.
+	uint8_t _rpPictureRegs[0x80] = {};
+	bool _rpPictureRegsSet[0x80] = {};
 
 	void SwitchPrgBank(uint16_t reg, uint8_t value)
 	{
@@ -224,7 +232,8 @@ private:
 		//RetroPlug: the audio chip is clocked lazily: it replays these cycles when something observes it
 		//(Mmc5Audio::Flush), so nothing runs per CPU cycle here.
 
-		if(_ppuIdleCounter) {
+		//RetroPlug: fast video: a lite line reads too sparsely for the idle count; the PPU says when it is rendering.
+		if(_ppuIdleCounter && !_ppuLiteBusy) {
 			_ppuIdleCounter--;
 			if(_ppuIdleCounter == 0) {
 				//"The "in-frame" flag is cleared when the PPU is no longer rendering. This is detected when 3 CPU cycles pass without a PPU read having occurred (PPU /RD has not been low during the last 3 M2 rises)."
@@ -305,6 +314,21 @@ protected:
 	//InitSpecificMapper).
 	void FlushExpansionAudio() override { if(_audio) _audio->Flush(); }
 	void ExpansionAudioFrameEnd() override { if(_audio) _audio->OnApuFrameEnd(); }
+	void SetPpuLiteBusy(bool busy) override { _ppuLiteBusy = busy; } //RetroPlug: fast video
+	//RetroPlug: fast video: MMC5 reports its picture changes from its registers and ExRAM (WriteRegister, WriteRam); its
+	//own per-line CHR swaps for 8x16 sprites are no change to the picture.
+	bool RpReportsOwnPictureChanges() override { return true; }
+	//RetroPlug: fast video: _splitTileNumber counts nametable fetches, which an event-only line mostly skips.
+	bool RpCountsPpuFetches() override { return true; }
+	//RetroPlug: fast video: the vertical split draws ExRAM rows at its own scroll, so with it on (or the write landing in
+	//a nametable mapped to ExRAM, which the split can turn on to draw) a nametable write may reach any line. On top of
+	//that, a nametable page that is also pattern data reaches every line drawn from it.
+	bool RpNametableWriteReachesOtherRows(uint16_t addr) override
+	{
+		const uint8_t slot = (uint8_t)((addr >> 10) & 0x03);
+		return _verticalSplitEnabled || ((_nametableMapping >> (slot * 2)) & 0x03) == 2 ||
+			BaseMapper::RpNametableWriteReachesOtherRows(addr);
+	}
 	bool EnableCustomVramRead() override { return true; }
 
 	uint32_t GetSaveRamSize() override
@@ -372,6 +396,7 @@ protected:
 	void Reset(bool softReset) override
 	{
 		_console->GetMemoryManager()->RegisterWriteHandler(_mmc5MemoryHandler.get(), 0x2000, 0x2007);
+		memset(_rpPictureRegsSet, 0, sizeof(_rpPictureRegsSet)); //RetroPlug: fast video
 	}
 
 	void LoadBattery() override
@@ -424,11 +449,20 @@ protected:
 			SetFillModeTile(_fillModeTile);
 			SetFillModeColor(_fillModeColor);
 			SetNametableMapping(_nametableMapping);
+			memset(_rpPictureRegsSet, 0, sizeof(_rpPictureRegsSet)); //RetroPlug: fast video
 		}
 	}
 
 	void WriteRam(uint16_t addr, uint8_t value) override
 	{
+		//RetroPlug: fast video: in modes 0 and 1 ExRAM is picture (a nametable, or the extended attributes). Out of frame
+		//the write stores 0 (below), so a byte that changes is compared against what will be stored.
+		if(addr >= 0x5C00 && addr <= 0x5FFF && _extendedRamMode <= 1) {
+			const uint8_t stored = _ppuInFrame ? value : 0;
+			if(InternalReadRam(addr) != stored) {
+				_console->GetPpu()->RpMarkDirty();
+			}
+		}
 		if(addr >= 0x5C00 && addr <= 0x5FFF && _extendedRamMode <= 1 && !_ppuInFrame) {
 			//Expansion RAM ($5C00-$5FFF, read/write)
 			//Mode 0/1 - Not readable (returns open bus), can only be written while the PPU is rendering (otherwise, 0 is written)
@@ -560,6 +594,16 @@ protected:
 
 	void WriteRegister(uint16_t addr, uint8_t value) override
 	{
+		//RetroPlug: fast video: a picture register written with a new value changes what every later line shows.
+		if(addr == 0x5101 || (addr >= 0x5104 && addr <= 0x5107) || (addr >= 0x5120 && addr <= 0x5130) ||
+			(addr >= 0x5200 && addr <= 0x5202)) {
+			const uint8_t slot = (uint8_t)((addr & 0x3F) | ((addr & 0x200) ? 0x40 : 0));
+			if(!_rpPictureRegsSet[slot] || _rpPictureRegs[slot] != value) {
+				_console->GetPpu()->RpMarkDirty();
+			}
+			_rpPictureRegs[slot] = value;
+			_rpPictureRegsSet[slot] = true;
+		}
 		if(addr >= 0x5113 && addr <= 0x5117) {
 			SwitchPrgBank(addr, value);
 		} else if(addr >= 0x5120 && addr <= 0x512B) {

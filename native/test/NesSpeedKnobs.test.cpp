@@ -12,6 +12,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "system/DebugTarget.hpp"
 #include "system/SystemTypes.hpp"
 #include "system/mesen/MesenNesConfig.hpp"
 #include "system/mesen/MesenNesSystem.hpp"
@@ -33,6 +34,25 @@ std::vector<std::uint8_t> readRom(const char* path) {
     REQUIRE(std::fread(bytes.data(), 1, bytes.size(), f) == bytes.size());
     std::fclose(f);
     return bytes;
+}
+
+// A minimal iNES image on mapper 4 (MMC3, whose IRQ counts PPU A12 edges, so it is not on the allowlist): 32 KB of PRG
+// that is NOPs and a `JMP $E000` at $E000 (the fixed last bank, PRG offset $6000), every vector at $E000, and 8 KB of
+// blank CHR.
+std::vector<std::uint8_t> mmc3Rom() {
+    std::vector<std::uint8_t> rom(16 + 2 * 0x4000 + 0x2000, 0);
+    const std::uint8_t header[8] = {'N', 'E', 'S', 0x1A, 2, 1, 0x40, 0x00};
+    std::memcpy(rom.data(), header, sizeof(header));
+    std::uint8_t* prg = rom.data() + 16;
+    std::fill(prg, prg + 0x8000, std::uint8_t{0xEA});
+    prg[0x6000] = 0x4C;
+    prg[0x6001] = 0x00;
+    prg[0x6002] = 0xE0;
+    for (int v = 0x7FFA; v < 0x8000; v += 2) {
+        prg[v] = 0x00;
+        prg[v + 1] = 0xE0;
+    }
+    return rom;
 }
 
 std::unique_ptr<MesenNesSystem> build(std::vector<std::uint8_t> rom, NesVideo video, NesTriangle triangle) {
@@ -61,6 +81,7 @@ void runBlocks(MesenNesSystem& s, int blocks) {
 }
 
 constexpr std::uint32_t kExact = 0;
+constexpr std::uint32_t kFast = static_cast<std::uint32_t>(NesVideo::Fast);
 constexpr std::uint32_t kHold = static_cast<std::uint32_t>(NesTriangle::Hold);
 
 }  // namespace
@@ -74,6 +95,47 @@ TEST_CASE("the fast-video allowlist is the mappers whose IRQ does not count PPU 
         INFO("mapper " << id);
         CHECK_FALSE(MesenNesSystem::fastVideoMapperAllowed(static_cast<std::uint16_t>(id)));
     }
+}
+
+TEST_CASE("video Fast reaches the PPU's config on an allowlisted cart, live both ways", "[nes][speed-knobs]") {
+    auto sys = build(readRom(RP_BLIPTOASTER_ROM_PATH), NesVideo::Fast, NesTriangle::Exact);  // FME-7, mapper 69
+    CHECK(sys->fastVideoActive());
+    runBlocks(*sys, 4);
+    sys->setVideo(kExact);
+    CHECK_FALSE(sys->fastVideoActive());
+    CHECK(sys->config().video == kExact);
+    sys->setVideo(kFast);
+    CHECK(sys->fastVideoActive());
+    CHECK(sys->config().video == kFast);
+    runBlocks(*sys, 4);
+}
+
+TEST_CASE("fastVideoActive reports what the PPU runs: exact while the Mesen debugger is attached",
+          "[nes][speed-knobs]") {
+    // The PPU turns fast video off under the debugger, so breakpoints, traces and the event viewer see the stock PPU;
+    // the knob stays Fast. (The other PPU that refuses it, an HD pack's, needs a pack on disk.)
+    auto sys = build(readRom(RP_BLIPTOASTER_ROM_PATH), NesVideo::Fast, NesTriangle::Exact);
+    CHECK(sys->fastVideoActive());
+    runBlocks(*sys, 30);
+    REQUIRE(sys->videoFrameCounts()[0] > 0);  // it ran lite frames
+    sys->debugTarget()->beginProfile();       // attaches Mesen's debugger
+    CHECK_FALSE(sys->fastVideoActive());
+    CHECK(sys->config().video == kFast);
+    runBlocks(*sys, 4);  // the frame in progress was planned before the attach
+    const auto lite = sys->videoFrameCounts()[0];
+    runBlocks(*sys, 30);
+    CHECK(sys->videoFrameCounts()[0] == lite);
+}
+
+TEST_CASE("a cart on a mapper off the allowlist runs exact under video Fast, built so or switched live",
+          "[nes][speed-knobs]") {
+    auto sys = build(mmc3Rom(), NesVideo::Fast, NesTriangle::Exact);
+    CHECK(sys->config().video == kFast);  // the knob is kept: it is the cart that refuses it
+    CHECK_FALSE(sys->fastVideoActive());
+    runBlocks(*sys, 8);
+    sys->setVideo(kExact);
+    sys->setVideo(kFast);
+    CHECK_FALSE(sys->fastVideoActive());
 }
 
 TEST_CASE("the triangle knob is live and value-guarded", "[nes][speed-knobs]") {
