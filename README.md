@@ -111,16 +111,16 @@ Against RetroPlug's pack SDK, the only way it builds (RetroPlug's tree builds no
 
 - `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins (a RetroPlug CI run's artifact; needs `gh`,
   signed in, and Node; to use a local RetroPlug build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then
-  `tools/ci.sh .retroplug-sdk build` typechecks `ts/` and `examples/` against the SDK's contract declarations (`types/`,
-  with the TypeScript the SDK installed), builds the pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs
-  `retroplug-mesen-test` and the CLI tests in `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a
-  C++20 compiler (on Windows, in the MSVC environment, with Git Bash). The local archive is a RetroPlug build's
-  `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target). On macOS, CI signs and notarizes the module
-  (`tools/sign-pack.sh`) when the repo holds the six `MACOS_*` secrets; without them it builds an unsigned pack and says
-  so in a notice.
+  `tools/ci.sh .retroplug-sdk build` typechecks `ts/`, `examples/` and `tools/pgo` against the SDK's contract
+  declarations (`types/`, with the TypeScript the SDK installed), builds the pack at `build/packs/mesen/<version>/` with
+  its `.rppack`, and runs `retroplug-mesen-test` and the CLI tests in `test/cli` on the SDK's `retroplug-cli`. It needs
+  CMake 3.27+, Ninja and a C++20 compiler (on Windows, in the MSVC environment, with Git Bash). The local archive is a
+  RetroPlug build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target). On macOS, CI signs and
+  notarizes the module (`tools/sign-pack.sh`) when the repo holds the six `MACOS_*` secrets; without them it builds an
+  unsigned pack and says so in a notice.
 - `package.json` names the `@retroplug/*` contracts the pack imports in `retroplug.requires` (`devRequires` for the
   tests); no package manager runs over them: the SDK's declarations stand in. After the fetch, `npm run typecheck`
-  checks `ts/` and `examples/` against them with the SDK's TypeScript (`tsconfig.json` extends
+  checks `ts/`, `examples/` and `tools/pgo` against them with the SDK's TypeScript (`tsconfig.json` extends
   `.retroplug-sdk/types/tsconfig.json`), as `tools/ci.sh` does, and an editor reads the same config.
 - `tools/build-all-consoles.sh <sdk dir>` is the per-console compile-out proof: every console ON (Release, the pack's
   module must hold all four), and with `--off` every console OFF at -O0 (the archive must reference nothing it does not
@@ -135,10 +135,10 @@ directory: a plain build timed, a `gen` build trained, a `use` build, and the `u
 builds (`test/roms`) driven by MIDI under the handheld's knob set (`video: fast`, `triangle: hold`, twice the
 weight) and the exact one, smsggdj on the Master System and the Game Gear playing a song, and every `.nes`, `.sms` and
 `.gg` under `--roms` (local ROMs) played from power-on. The script proves the switch (no profile counter left in the
-`use` module, and a hot object that recompiles differently with its profile than without, under a fixed `-frandom-seed` so LTO's
-section names agree, the two profile-less compiles first matching), then prints a before/after speed table
-per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any scenario whose PCM moved: a
-profile changes speed only.
+`use` module, and a hot object that recompiles differently with its profile than without, under a fixed
+`-frandom-seed` so LTO's section names agree, the two profile-less compiles first matching), then prints a
+before/after speed table per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any
+scenario whose PCM moved: a profile changes speed only.
 
 Only `ci.yml`'s linux-arm64 leg is profiled, on a tag or a dry run: it runs `tools/pgo-build.sh .retroplug-sdk build-ci`
 and then `tools/ci.sh`, which tests and packs that `use` build. linux-x64 holds the exact-byte parity goldens and stays

@@ -86,7 +86,8 @@ constexpr std::uint32_t kHold = static_cast<std::uint32_t>(NesTriangle::Hold);
 
 }  // namespace
 
-TEST_CASE("the fast-video allowlist is the mappers whose IRQ does not count PPU fetches, and MMC5", "[nes][speed-knobs]") {
+TEST_CASE("the fast-video allowlist is the mappers whose IRQ does not count PPU fetches, and MMC5",
+          "[nes][speed-knobs]") {
     for (int id : {0, 2, 3, 5, 7, 19, 24, 26, 30, 69, 85}) {
         INFO("mapper " << id);
         CHECK(MesenNesSystem::fastVideoMapperAllowed(static_cast<std::uint16_t>(id)));

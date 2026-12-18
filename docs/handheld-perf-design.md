@@ -129,7 +129,7 @@ unpark, residue measured at -64 dB.
   | smsggdj SMS and GG (`test/roms`) | the parity scenes' metronome song playing (the `.sav` holds none) | n/a |
   | every `.nes` / `.sms` / `.gg` under `--roms` (local only, none named) | play from power-on | exact and fast |
 
-  It prints a before/after speed table per scenario and fails on one that gets slower.
+  It prints a before/after speed table per scenario and fails on a scenario more than 3% slower.
 - The phase switch is proved: every object's `__gcov` counters are zero after a `use` build, and a control object
   recompiled away from its `.gcda` must differ from the `use` build's.
 - **The linux-arm64 release leg is the only CI build with PGO**: on a tag or a dry run, `ci.yml`'s linux-arm64 leg runs
@@ -145,9 +145,9 @@ unpark, residue measured at -64 dB.
   (`libc6-dev-arm64-cross`, no full sysroot: the pack links nothing beyond libc and libstdc++), `-mcpu=cortex-a53`.
 - `tools/cross-build.sh <linux-arm64 sdk dir> <build dir> [--pgo [--roms <dir>]]`: builds the pack for the handheld
   against a linux-arm64 SDK (fetched with `tools/fetch-sdk.sh <dir> linux-arm64`, or a local RetroPlug cross-build's
-  archive), LTO on. With `--pgo` it runs `tools/pgo-build.sh`'s phases with training under `qemu-aarch64`, running the
-  SDK's arm64 `retroplug-cli`; `QEMU_LD_PREFIX` names an arm64 root that has the CLI's shared libraries (the README
-  says how to get one).
+  archive), LTO on. With `--pgo` it runs `tools/pgo-build.sh`'s phases with training under `qemu-aarch64-static`,
+  running the SDK's arm64 `retroplug-cli`; `QEMU_LD_PREFIX` names an arm64 root that has the CLI's shared libraries
+  (the README says how to get one).
 - A glibc floor check: `readelf -V` on the module must name nothing above `GLIBC_2.38` (muOS's glibc), or the build
   fails. 0.3.2's released linux-arm64 module is at 2.38 today; the check keeps a release from drifting past it, and
   `ci.yml`'s linux-arm64 leg runs it too.
