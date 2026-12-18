@@ -154,6 +154,24 @@ The device dev loop builds the handheld's pack here, on an x86_64 Linux host, in
 (`tools/check-glibc-floor.sh`, which CI's linux-arm64 leg runs too). The pack is
 `<build dir>/packs/mesen/<version>/`.
 
+`tools/cross-build.sh ... --pgo [--roms <dir>]` runs `tools/pgo-build.sh`'s phases with the cross toolchain and LTO,
+training the `gen` build on the SDK's aarch64 `retroplug-cli` under `qemu-aarch64-static` (`qemu-user-static`).
+Emulated time is not the device's, so it skips the timed phases and holds the `use` build's PCM to the `gen` build's;
+the device measures the speed. The CLI needs its shared libraries as arm64 builds (`readelf -d <sdk>/bin/retroplug-cli`
+lists them): `QEMU_LD_PREFIX` names a root folder that holds them, assembled without adding arm64 to dpkg. On Ubuntu
+24.04 the cross packages above already hold glibc, its loader, `libstdc++` and `libgcc_s` in
+`/usr/aarch64-linux-gnu/lib`; the other two are the arm64 builds of `libffi8` and `libasound2t64`, at the versions
+`apt-cache policy libffi8 libasound2t64` names. In a new empty folder, fetch both from the ports mirror and unpack
+them into the root, then link the root's `lib` to the cross libc (last, so the unpacking writes nothing into it):
+```
+curl -fO http://ports.ubuntu.com/ubuntu-ports/pool/main/libf/libffi/libffi8_<version>_arm64.deb
+curl -fO http://ports.ubuntu.com/ubuntu-ports/pool/main/a/alsa-lib/libasound2t64_<version>_arm64.deb
+for d in *.deb; do dpkg-deb -x "$d" <root>; done
+ln -s /usr/aarch64-linux-gnu/lib <root>/lib
+```
+`QEMU_LD_PREFIX=<root> qemu-aarch64-static <sdk>/bin/retroplug-cli --help` proves the root (it prints the CLI's
+usage). `binfmt_misc` is not needed: the scripts name `qemu-aarch64-static` themselves.
+
 ## Known gaps
 
 What RetroPlug tested of this pack until Mesen left it, with nothing here in its place yet. Each is work, not a rule:
