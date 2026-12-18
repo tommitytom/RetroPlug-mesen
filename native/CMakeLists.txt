@@ -114,11 +114,13 @@ retroplug_add_test_binary(
              test/MesenNodes.test.cpp            # a Mesen node renders, applies its settings and params as its core does
              test/MesenRenderThreads.test.cpp    # a render on a reused or a parallel thread equals a direct run
              test/NesSpeedKnobs.test.cpp         # the speed knobs reach the core, live; the fast-video mapper allowlist
-    LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
+             test/NesTriangleHold.test.cpp       # the triangle hold: exact while it plays notes, bounded when parked
+    LIBS     retroplug-mesen                 # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
              retroplug-testing-deterministic    # every core powers on in a fixed state (two identical agree)
-    DEFS     RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
+    DEFS     RP_ROMS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms"  # NesTwin.hpp reads every BlipToaster build there
+             RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
              RP_SMS_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.sms"
              RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg"
              RP_SETTINGS_TS_LIST="${_rp_mesen_settings_ts_list}"  # the TS the settings oracle reads, written above

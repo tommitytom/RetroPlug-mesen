@@ -30,6 +30,7 @@
 #include "Core/Shared/Emulator.h"
 #include "Core/Shared/EmuSettings.h"
 #include "Core/Shared/EventType.h"
+#include "Core/Shared/MemoryOperationType.h"
 #include "Core/Shared/MemoryType.h"
 #include "Core/Shared/MessageManager.h"
 #include "Core/Shared/SaveStateManager.h"
@@ -946,6 +947,23 @@ bool MesenNesSystem::writeCpuByte(std::uint32_t addr, std::uint8_t value) {
     // (the memory-edit path — mirrors readCpuByte's DebugRead).
     console->GetMemoryManager()->DebugWrite(static_cast<std::uint16_t>(addr), value, /*disableSideEffects*/ true);
     return true;
+}
+
+bool MesenNesSystem::writeCpuBus(std::uint16_t addr, std::uint8_t value) {
+    if (!emu_) return false;
+    auto* console = dynamic_cast<NesConsole*>(emu_->GetConsole().get());
+    if (!console) return false;
+    if (!emu_->IsEmulationThread()) emu_->SetEmulationThreadId(std::this_thread::get_id());
+    console->GetMemoryManager()->Write(addr, value, MemoryOperationType::Write);
+    return true;
+}
+
+std::optional<std::uint8_t> MesenNesSystem::readCpuBus(std::uint16_t addr) {
+    if (!emu_) return std::nullopt;
+    auto* console = dynamic_cast<NesConsole*>(emu_->GetConsole().get());
+    if (!console) return std::nullopt;
+    if (!emu_->IsEmulationThread()) emu_->SetEmulationThreadId(std::this_thread::get_id());
+    return console->GetMemoryManager()->Read(addr, MemoryOperationType::Read);
 }
 
 std::uint64_t MesenNesSystem::stepInstruction() {

@@ -115,6 +115,14 @@ public:
     std::optional<std::uint32_t> getProgramCounter() const override;
     std::optional<std::uint8_t>  readCpuByte(std::uint32_t addr) const override;
     bool                         writeCpuByte(std::uint32_t addr, std::uint8_t value) override;
+    // A CPU write on the bus, side effects and all (a mapper register, an APU register, a PPU register): what the 6502
+    // does, where writeCpuByte is a debugger's side-effect-free poke. For tests: the speed-knob twins switch CHR banks
+    // and park the triangle through it.
+    bool writeCpuBus(std::uint16_t addr, std::uint8_t value);
+    // A CPU read on the bus, side effects and all (MMC5's $5204 acknowledges its IRQ), where readCpuByte is a
+    // debugger's side-effect-free peek, which cannot see a register a read changes. For tests: the fast-video twins
+    // sample $5204.
+    std::optional<std::uint8_t> readCpuBus(std::uint16_t addr);
     std::uint64_t stepInstruction() override;
 
     // Mesen debugger / profiler. Lazily created on first call (so non-debug
