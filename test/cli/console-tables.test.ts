@@ -26,7 +26,7 @@ const { MESEN_ROLE } = await import("pack:mesen/app");
 interface Recorded {
   classify: { case: string; rp: number; platform: string }[];
   battery: { case: string; rp: number; battery: boolean }[];
-  streams: { type: string; mode: number; ports: string[] | null }[];
+  streams: { type: string; mode: number; ports: string[] | null; stereo: boolean[] | null }[];
 }
 
 /** The platform of each system of `m`, in slot order, as the project file it saves names it. */
@@ -93,6 +93,7 @@ function streams(): Recorded["streams"] {
       type,
       mode,
       ports: d.streams ? d.streams(mode).map((p: { port: string }) => p.port) : null,
+      stereo: d.streams ? d.streams(mode).map((p: { stereo: boolean }) => p.stereo) : null,
     }));
   });
 }

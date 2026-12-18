@@ -98,17 +98,17 @@
   {"case":"sms8200Rom","rp":30,"battery":true}
  ],
  "streams": [
-  {"type":"rp.mesen.nes","mode":0,"ports":["mix"]},
-  {"type":"rp.mesen.nes","mode":1,"ports":["pins.pulse","pins.tnd","pins.expansion"]},
-  {"type":"rp.mesen.nes","mode":2,"ports":["pins.pulse","pins.tnd","pins.expansion","pins.mixref"]},
-  {"type":"rp.mesen.nes","mode":3,"ports":["channels.sq1","channels.sq2","channels.tri","channels.noise","channels.dmc"]},
-  {"type":"rp.mesen.gba","mode":0,"ports":null},
-  {"type":"rp.mesen.gba","mode":1,"ports":null},
-  {"type":"rp.mesen.gba","mode":2,"ports":null},
-  {"type":"rp.mesen.gba","mode":3,"ports":null},
-  {"type":"rp.mesen.sms","mode":0,"ports":null},
-  {"type":"rp.mesen.sms","mode":1,"ports":null},
-  {"type":"rp.mesen.sms","mode":2,"ports":null},
-  {"type":"rp.mesen.sms","mode":3,"ports":null}
+  {"type":"rp.mesen.nes","mode":0,"ports":["mix"],"stereo":[true]},
+  {"type":"rp.mesen.nes","mode":1,"ports":["pins.pulse","pins.tnd","pins.expansion"],"stereo":[false,false,false]},
+  {"type":"rp.mesen.nes","mode":2,"ports":["pins.pulse","pins.tnd","pins.expansion","pins.mixref"],"stereo":[false,false,false,false]},
+  {"type":"rp.mesen.nes","mode":3,"ports":["channels.sq1","channels.sq2","channels.tri","channels.noise","channels.dmc"],"stereo":[false,false,false,false,false]},
+  {"type":"rp.mesen.gba","mode":0,"ports":null,"stereo":null},
+  {"type":"rp.mesen.gba","mode":1,"ports":null,"stereo":null},
+  {"type":"rp.mesen.gba","mode":2,"ports":null,"stereo":null},
+  {"type":"rp.mesen.gba","mode":3,"ports":null,"stereo":null},
+  {"type":"rp.mesen.sms","mode":0,"ports":null,"stereo":null},
+  {"type":"rp.mesen.sms","mode":1,"ports":null,"stereo":null},
+  {"type":"rp.mesen.sms","mode":2,"ports":null,"stereo":null},
+  {"type":"rp.mesen.sms","mode":3,"ports":null,"stereo":null}
  ]
 }

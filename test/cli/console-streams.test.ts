@@ -1,7 +1,7 @@
 // How many streams a lone system of this pack reports in each export mode, through the render a session drives
 // (renderAudioPerChannel: one interleaved pair per stream): a NES one for the mix, three for the pins, four for the
 // pins and the reference mix and five for its channels, whether the mesen role's channelExportMode or the routing arms
-// the mode; a GBA and a Master System the mix alone, whatever the mode. The ports each mode names are the descriptor's
+// the mode; a GBA, a Master System and a Game Gear the mix alone, whatever the mode. The ports each mode names are the descriptor's
 // own, held by console-tables.test.ts; this holds that the core and the shell render that many. Moved from RetroPlug's
 // test/consoles/registry.test.ts (its stream table's Mesen rows) when Mesen left RetroPlug.
 import { test, expect, bootSession } from "retroplug-cli";
@@ -14,6 +14,7 @@ const s = bootSession();
 const systems = s.project.systems;
 const NES = stageRom(s, "test/roms/bliptoaster.nes", "n.nes");
 const SMS = stageRom(s, "test/roms/smsggdj_v0_45.sms", "s.sms");
+const GG = stageRom(s, "test/roms/smsggdj_v0_45.gg", "g.gg");
 const GBA = stage(s, "a.gba", gbaRomIdle());
 
 /** The streams a lone system booted from `rom` reports after `arm` (handed its id), over a 100 ms render. */
@@ -49,7 +50,8 @@ test("a NES under the pin and channel routings reports its pins and its channels
   expect(streamsOf(NES, () => expect(s.project.setAudioRouting("channelSplit")).toBe(true))).toBe(5);
 });
 
-test("a GBA and a Master System report the mix alone in every mode", () => {
+test("a GBA, a Master System and a Game Gear report the mix alone in every mode", () => {
   expect(byMode(GBA)).toEqual([1, 1, 1, 1]);
   expect(byMode(SMS)).toEqual([1, 1, 1, 1]);
+  expect(byMode(GG)).toEqual([1, 1, 1, 1]);
 });
