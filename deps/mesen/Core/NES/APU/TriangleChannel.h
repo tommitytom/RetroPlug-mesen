@@ -32,8 +32,8 @@ public:
 
 	void Run(uint32_t targetCycle)
 	{
-		//RetroPlug: triangle hold (NesConfig::RpTriangleHold), read once per run, not per timer expiry, which at period 0
-		//is every CPU cycle.
+		//RetroPlug: triangle hold (NesConfig::RpTriangleHold), read once per run, not per timer expiry, which at
+		//period 0 is every CPU cycle.
 		const bool hold = _console->GetNesConfig().RpTriangleHold;
 		while(_timer.Run(targetCycle)) {
 			//The sequencer is clocked by the timer as long as both the linear counter and the length counter are nonzero. 
@@ -43,10 +43,11 @@ public:
 				if(hold && _timer.GetPeriod() < 2) {
 					//RetroPlug: triangle hold. A period-0/1 triangle steps every CPU cycle (~56 kHz), above the 48 kHz
 					//Nyquist of the 96 kHz mixer, so its band-limited content is its mean (7.5), which is also what the
-					//console's analog output filters it down to. Holding the level at 8 costs one delta per park instead of
-					//one per CPU cycle, and unlike SilenceTriangleHighFreq it does not freeze the level wherever the
-					//sequencer happened to stop. The sequencer keeps stepping, so the phase is right when the period comes
-					//back down. Not sample-exact: a park and an unpark each leave one small low-frequency step.
+					//console's analog output filters it down to. Holding the level at 8 costs one delta per park
+					//instead of one per CPU cycle, and unlike SilenceTriangleHighFreq it does not freeze the level
+					//wherever the sequencer happened to stop. The sequencer keeps stepping, so the phase is right when
+					//the period comes back down. Not sample-exact: a park and an unpark each leave one small
+					//low-frequency step.
 					_timer.AddOutput(8);
 				} else if(_timer.GetPeriod() >= 2 || !_console->GetNesConfig().SilenceTriangleHighFreq) {
 					//Disabling the triangle channel when period is < 2 removes "pops" in the audio that are caused by the ultrasonic frequencies

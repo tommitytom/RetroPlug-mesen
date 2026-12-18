@@ -166,7 +166,8 @@ protected:
 		//"The polarity of all MMC5 channels is reversed compared to the APU."
 		int16_t summedOutput = -(_square1.GetOutput() + _square2.GetOutput() + _pcmOutput);
 		if(summedOutput != _lastOutput) {
-			_console->GetApu()->AddExpansionAudioDeltaAt(AudioChannel::MMC5, stamp, summedOutput - _lastOutput); //RetroPlug: lazy MMC5, stamped at its own cycle
+			//RetroPlug: lazy MMC5, stamped at its own cycle
+			_console->GetApu()->AddExpansionAudioDeltaAt(AudioChannel::MMC5, stamp, summedOutput - _lastOutput);
 			_lastOutput = summedOutput;
 		}
 

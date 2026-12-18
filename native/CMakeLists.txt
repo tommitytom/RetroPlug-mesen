@@ -116,7 +116,7 @@ retroplug_add_test_binary(
              test/NesSpeedKnobs.test.cpp         # the speed knobs reach the core, live; the fast-video mapper allowlist
              test/NesTriangleHold.test.cpp       # the triangle hold: exact while it plays notes, bounded when parked
              test/NesFastVideo.test.cpp          # fast video against the stock PPU, picture and PCM, every build
-    LIBS     retroplug-mesen                 # the consoles, their roles, and mesen's own headers
+    LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
              retroplug-testing-deterministic    # every core powers on in a fixed state (two identical agree)

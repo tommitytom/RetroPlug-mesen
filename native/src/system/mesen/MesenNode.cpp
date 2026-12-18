@@ -252,10 +252,10 @@ struct Nes : SystemNode<Nes, MesenNesSystem, NesSettings> {
         return 2 * streams;
     }
 
-    // The config the core is built with: the construct-time fields, the region, the sprite limit, the
-    // APU latency, the cartridge-accuracy pair and the two speed knobs, each as the settings carry it. The expansion volume is not here: it
-    // is a param, given at the node's first block before the core steps, so the core boots at its own default and never
-    // plays a frame at it.
+    // The config the core is built with: the construct-time fields, the region, the sprite limit, the APU latency, the
+    // cartridge-accuracy pair and the two speed knobs, each as the settings carry it. The expansion volume is not here:
+    // it is a param, given at the node's first block before the core steps, so the core boots at its own default and
+    // never plays a frame at it.
     static MesenNesConfig config(const Settings& s) {
         MesenNesConfig c;
         if (s.region) c.region = static_cast<std::uint32_t>(knobs::valueOf<NesRegion>(*s.region));
