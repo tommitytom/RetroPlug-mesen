@@ -281,9 +281,12 @@ void MesenNesSystem::onActivate(double sampleRate) {
             if (offset + len > static_cast<std::uint64_t>(info.Size)) return false;
             if (data == nullptr) return true;  // validation only: the range is backed, so write nothing
             std::memcpy(static_cast<std::uint8_t*>(info.Memory) + offset, data, len);
-            // CHR-RAM written behind the PPU's back is picture fast video did not see change. The FIFO command runs
-            // inside the CPU's write, on the emulation thread.
-            if (BaseNesPpu* ppu = nesPpuOf(emu)) ppu->RpMarkDirty();
+            // CHR-RAM written behind the PPU's back is picture fast video did not see change, so it draws again. A PRG
+            // write changes no picture by itself: the PPU sees what the CPU then writes to it as it sees any write. The
+            // FIFO command runs inside the CPU's write, on the emulation thread.
+            if (type == ::MemoryType::NesChrRam) {
+                if (BaseNesPpu* ppu = nesPpuOf(emu)) ppu->RpMarkDirty();
+            }
             return true;
         });
 
