@@ -46,8 +46,9 @@ from the copy, since a rebuild flushes into the sibling. The roles these tests s
 
 Some files of `test/cli` are records a test holds the run to, each written only by its test's update variable, whose
 diff is read before it is committed: `recorded-consoles.json` (`RP_MESEN_CONSOLES_UPDATE=1`, `console-tables`) and
-`recorded-menu.json` (`RP_MESEN_MENU_UPDATE=1`, `menu-recorded`). Each was first recorded when its tests moved here from
-RetroPlug, and held equal then to the record RetroPlug kept (each record's test names where).
+`recorded-menu.json` (`RP_MESEN_MENU_UPDATE=1`, `menu-recorded`) and `recorded-knobs.json`
+(`RP_MESEN_KNOBS_UPDATE=1`, `console-knobs`). Each was first recorded when its tests moved here from RetroPlug, and held
+equal then to the record RetroPlug kept (each record's test names where).
 
 ## The parity tests
 
@@ -116,9 +117,6 @@ What RetroPlug tested of this pack until Mesen left it, with nothing here in its
 - **`nes-bench`.** The per-block cost and JS allocation of a NES core with its `rp.n8.midi-to-fifo` node under a MIDI
   workload. It means something only on a `RETROPLUG_PROFILE` host, which the SDK does not ship; RetroPlug still holds
   the node's own cost (`ScriptBench.test.cpp`).
-- **The knob table.** What the shell's `systemKnobs` and `droppedKnobs` answer for every field and value of this pack's
-  three node types (598 rows of RetroPlug's `test/consoles/recorded.ts` at `e337fdcac`). The SDK `sdk.json` pins
-  exports neither; RetroPlug added both for this table, and the table lands here once `sdk.json` moves to that commit.
 - **Storages and boot settings.** A CLI session cannot read a system's storages or a node's boot settings, so "a
   non-string `sdRoot` boots at the scratch card" and the Game Gear's `gameGear` node setting are asserted only
   indirectly.
