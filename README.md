@@ -144,6 +144,16 @@ Only `ci.yml`'s linux-arm64 leg is profiled, on a tag or a dry run: it runs `too
 and then `tools/ci.sh`, which tests and packs that `use` build. linux-x64 holds the exact-byte parity goldens and stays
 unprofiled, as do macOS (Clang) and Windows (MSVC).
 
+## The local cross path
+
+The device dev loop builds the handheld's pack here, on an x86_64 Linux host, instead of waiting for CI:
+`tools/cross-build.sh <linux-arm64 sdk dir> <build dir>` builds against a linux-arm64 SDK
+(`tools/fetch-sdk.sh <dir> linux-arm64`, or `RETROPLUG_SDK_ARCHIVE` naming a RetroPlug cross build's archive) with
+`cmake/toolchains/aarch64-cortex-a53.cmake` (Ubuntu's `g++-13-aarch64-linux-gnu` and `libc6-dev-arm64-cross`,
+`-mcpu=cortex-a53`) and LTO on, and fails if the module needs a glibc above muOS's 2.38
+(`tools/check-glibc-floor.sh`, which CI's linux-arm64 leg runs too). The pack is
+`<build dir>/packs/mesen/<version>/`.
+
 ## Known gaps
 
 What RetroPlug tested of this pack until Mesen left it, with nothing here in its place yet. Each is work, not a rule:
