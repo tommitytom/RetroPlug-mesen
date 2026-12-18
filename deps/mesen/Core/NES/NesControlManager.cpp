@@ -151,9 +151,16 @@ shared_ptr<BaseControlDevice> NesControlManager::CreateControllerDevice(Controll
 void NesControlManager::UpdateControlDevices()
 {
 	NesConfig& cfg = _emu->GetSettings()->GetNesConfig();
-	//RetroPlug: speed knobs. Any change to NesConfig rebuilds the devices below, which releases every held button (a
-	//press queued for this frame included). The speed knobs are live settings that configure no input device, so they
-	//are left out of the comparison: switching video or triangle mid-run must not drop a press.
+	//RetroPlug: live settings. Any change to NesConfig rebuilds the devices below, which releases every held button (a
+	//press queued for this frame included). The devices are built from the port and mapper-input configs and read
+	//only LightDetectionRadius and AllowInvalidInput as they run, so the settings RetroPlug changes live that none of
+	//them reads are left out of the comparison: the expansion volume (ChannelVolumes, which an automated param can move
+	//every block), the two cartridge-accuracy switches, the sprite limit and the speed knobs. Changing one mid-run
+	//must not drop a press.
+	memcpy(_prevConfig.ChannelVolumes, cfg.ChannelVolumes, sizeof(cfg.ChannelVolumes));
+	_prevConfig.Sunsoft5bNoiseEnabled = cfg.Sunsoft5bNoiseEnabled;
+	_prevConfig.Mmc5PulsePhaseReset = cfg.Mmc5PulsePhaseReset;
+	_prevConfig.RemoveSpriteLimit = cfg.RemoveSpriteLimit;
 	_prevConfig.RpFastVideo = cfg.RpFastVideo;
 	_prevConfig.RpTriangleHold = cfg.RpTriangleHold;
 	if(_emu->GetSettings()->IsEqual(_prevConfig, cfg) && _controlDevices.size() > 0) {

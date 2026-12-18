@@ -166,6 +166,6 @@ Each topic is done when its gate exits zero.
 ## 7. Out of scope
 
 - PGO on linux-x64, macOS and Windows.
-- Two findings the old branch left open, kept as notes for later work here: the live `NesConfig` setters drop held
-  buttons; upstream's `BaseMapper::SetPpuMemoryMapping` (`ChrMemoryType` overload) clears `_chrPages[i]` from 0
-  rather than `firstSlot + i` when `sourceSize == 0` or `accessType == 0`.
+- A finding the old branch left open, kept as a note for later work here: upstream's
+  `BaseMapper::SetPpuMemoryMapping` (`ChrMemoryType` overload) clears `_chrPages[i]` from 0 rather than
+  `firstSlot + i` when `sourceSize == 0` or `accessType == 0`.
