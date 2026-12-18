@@ -35,7 +35,8 @@ public:
 		_console = console;
 	}
 
-	void Run(uint32_t targetCycle)
+	//RetroPlug: always inlined into NesApu::Run, as SquareChannel::Run is.
+	RP_ALWAYS_INLINE void Run(uint32_t targetCycle)
 	{
 		while(_timer.Run(targetCycle)) {
 			//Feedback is calculated as the exclusive-OR of bit 0 and one other bit: bit 6 if Mode flag is set, otherwise bit 1.

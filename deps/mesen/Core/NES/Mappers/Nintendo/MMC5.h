@@ -11,6 +11,8 @@
 
 class MMC5 : public BaseMapper, public IExtModeMapperDebug
 {
+	friend class NesConsole; //RetroPlug: NesConsole::ProcessCpuClock calls ProcessCpuClock directly
+
 private:
 	unique_ptr<Mmc5Audio> _audio;
 	unique_ptr<Mmc5MemoryHandler> _mmc5MemoryHandler;
@@ -225,7 +227,9 @@ private:
 		}
 	}
 
-	void ProcessCpuClock() override
+	//RetroPlug: always inlined into NesConsole::ProcessCpuClock, which calls it directly for an MMC5 cart (a virtual
+	//call never inlines, whatever this says).
+	RP_ALWAYS_INLINE void ProcessCpuClock() override
 	{
 		BaseProcessCpuClock();
 

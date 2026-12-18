@@ -30,7 +30,8 @@ public:
 		_console = console;
 	}
 
-	void Run(uint32_t targetCycle)
+	//RetroPlug: always inlined into NesApu::Run, as SquareChannel::Run is.
+	RP_ALWAYS_INLINE void Run(uint32_t targetCycle)
 	{
 		//RetroPlug: triangle hold (NesConfig::RpTriangleHold), read once per run, not per timer expiry, which at
 		//period 0 is every CPU cycle.
