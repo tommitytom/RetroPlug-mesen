@@ -28,6 +28,18 @@ enum class CartridgeAccuracy : std::uint32_t {
     N8   = 1,
 };
 
+// The two speed knobs (docs/handheld-perf-design.md section 3.1). The role's own values put "auto" in front
+// (ts/enums.ts VIDEO_VALUES / TRIANGLE_VALUES); the host resolves it before a document reaches a node, so a node takes
+// these labels alone ("exact" / "fast", "exact" / "hold").
+enum class NesVideo : std::uint32_t {
+    Exact = 0,
+    Fast  = 1,
+};
+enum class NesTriangle : std::uint32_t {
+    Exact = 0,
+    Hold  = 1,
+};
+
 struct MesenNesConfig {
     // On-disk variant discriminator (`"kind":"nes"`).
     using Tag = rfl::Literal<"nes">;
@@ -45,6 +57,11 @@ struct MesenNesConfig {
     // mmc5PhaseReset: whether $5003/$5007 restarts the pulse duty sequencer (the N8's does not).
     std::uint32_t s5bNoise          = 1;
     std::uint32_t mmc5PhaseReset    = 1;
+    // The speed knobs, as NesVideo / NesTriangle ordinals: 0 is exact, the stock core. Live knobs. video Fast holds
+    // only on a mapper MesenNesSystem::fastVideoMapperAllowed names; on any other the PPU runs exact and this only
+    // records it.
+    std::uint32_t video             = 0;
+    std::uint32_t triangle          = 0;
     // The cartridge sound chip's level as a percentage of unity (VRC6 / VRC7 / N163 / S5B / MMC5 / FDS -
     // never the console's own 2A03), applied to every expansion channel Mesen mixes. 100 = the chip as the
     // hardware mixes it. Live knob. The N8 Pro's FPGA has the same control (`master_vol`, 128 = unity), and

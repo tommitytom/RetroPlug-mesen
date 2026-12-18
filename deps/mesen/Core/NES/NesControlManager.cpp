@@ -151,6 +151,11 @@ shared_ptr<BaseControlDevice> NesControlManager::CreateControllerDevice(Controll
 void NesControlManager::UpdateControlDevices()
 {
 	NesConfig& cfg = _emu->GetSettings()->GetNesConfig();
+	//RetroPlug: speed knobs. Any change to NesConfig rebuilds the devices below, which releases every held button (a
+	//press queued for this frame included). The speed knobs are live settings that configure no input device, so they
+	//are left out of the comparison: switching video or triangle mid-run must not drop a press.
+	_prevConfig.RpFastVideo = cfg.RpFastVideo;
+	_prevConfig.RpTriangleHold = cfg.RpTriangleHold;
 	if(_emu->GetSettings()->IsEqual(_prevConfig, cfg) && _controlDevices.size() > 0) {
 		//Do nothing if configuration is unchanged
 		return;

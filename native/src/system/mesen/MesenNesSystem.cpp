@@ -16,6 +16,7 @@
 #include "system/mesen/roles/NesN8FifoRole.hpp"
 
 #include "Core/NES/Input/NesController.h"
+#include "Core/NES/BaseMapper.h"
 #include "Core/NES/BaseNesPpu.h"
 #include "Core/NES/NesConsole.h"
 #include "Core/NES/NesConstants.h"
@@ -283,6 +284,17 @@ void MesenNesSystem::onActivate(double sampleRate) {
         // Seed the APU flush window (latency-ms knob → cycle count). Applies to the normal mix path too.
         nesMixer_->SetLatencyMs(config_.apuLatencyMs);
 
+        // The speed knobs. Fast video only on a mapper the allowlist names; a core built asking for it on any other
+        // says so once, here on the build thread. A later live switch to Fast on such a cart is held exact silently:
+        // the setters run on the block thread, which does not log.
+        mapperId_ = nesConsole->GetMapper()->GetRomInfo().MapperID;
+        fastVideoMapperOk_ = fastVideoMapperAllowed(mapperId_);
+        if (config_.video == static_cast<std::uint32_t>(NesVideo::Fast) && !fastVideoMapperOk_) {
+            std::fprintf(stderr, "[MesenNesSystem] mapper %u is not on the fast-video allowlist: video runs exact\n",
+                         static_cast<unsigned>(mapperId_));
+        }
+        applySpeedKnobs();
+
         // Per-channel export (spec/10 §5/§5b): arm the sound mixer's tap so channelLayout() exposes the
         // per-mode streams to renderAudioPerChannel — mode 1 = 3 pins, mode 2 = pins + mix-reference
         // (native/test-only), mode 3 = the 5 individual core channels. (CLI-only; a normal Mix build never
@@ -408,6 +420,38 @@ void MesenNesSystem::setExpansionVolume(std::uint32_t percent) {
     config_.expansionVolume = percent;
     // Live: the mixer re-reads ChannelVolumes into its own scalars once per audio buffer.
     if (emu_) applyExpansionVolume(emu_->GetSettings()->GetNesConfig(), percent);
+}
+
+// The speed knobs are live: the PPU reads RpFastVideo at the start of each frame and the triangle reads RpTriangleHold
+// each time the APU runs it, so a change lands at the next frame, with no reset.
+void MesenNesSystem::setVideo(std::uint32_t mode) {
+    if (config_.video == mode) return;
+    config_.video = mode;
+    applySpeedKnobs();
+}
+
+void MesenNesSystem::setTriangle(std::uint32_t mode) {
+    if (config_.triangle == mode) return;
+    config_.triangle = mode;
+    applySpeedKnobs();
+}
+
+void MesenNesSystem::applySpeedKnobs() {
+    if (!emu_) return;
+    NesConfig& cfg = emu_->GetSettings()->GetNesConfig();
+    cfg.RpFastVideo = config_.video == static_cast<std::uint32_t>(NesVideo::Fast) && fastVideoMapperOk_;
+    cfg.RpTriangleHold = config_.triangle == static_cast<std::uint32_t>(NesTriangle::Hold);
+}
+
+bool MesenNesSystem::triangleHoldActive() const {
+    return emu_ && emu_->GetSettings()->GetNesConfig().RpTriangleHold;
+}
+
+bool MesenNesSystem::fastVideoMapperAllowed(std::uint16_t mapperId) {
+    switch (mapperId) {
+        case 0: case 2: case 3: case 5: case 7: case 19: case 24: case 26: case 30: case 69: case 85: return true;
+        default: return false;
+    }
 }
 
 void MesenNesSystem::setApuLatencyMs(double ms) {

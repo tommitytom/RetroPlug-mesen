@@ -252,8 +252,8 @@ TEST_CASE("a NES node refuses a document whose knob is out of its range or spelt
     const auto* const core = dynamic_cast<const MesenNesSystem*>(rig.builtCore(1));
     REQUIRE(core != nullptr);
     const MesenNesConfig before = core->config();
-    for (const char* refused :
-         {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)"}) {
+    for (const char* refused : {R"("apuLatencyMs":0.2)", R"("apuLatencyMs":7)", R"("region":"PAL")", R"("s5bNoise":1)",
+                                R"("video":"auto")", R"("triangle":"auto")"}) {
         INFO(refused);
         CHECK(codes(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 1, refused)))) == "settings-invalid");
     }
@@ -275,10 +275,13 @@ TEST_CASE("each knob reaches its core at the start of the next block of the plan
     const std::uint32_t window = core->apuFlushCycleLength();
     REQUIRE(core->config().s5bNoise == 1);  // MesenNesConfig's defaults, "n8"
     REQUIRE(core->config().mmc5PhaseReset == 1);
+    REQUIRE(core->config().video == 0);
+    REQUIRE(core->config().triangle == 0);
     REQUIRE(rig.set(knobbed("rp.mesen.nes", rig.boot(
                                                 "rp.mesen.nes", 1,
                                                 R"("region":"pal","removeSpriteLimit":true,"apuLatencyMs":3.5,)"
-                                                R"("s5bNoise":"chip","mmc5PhaseReset":"chip")")))
+                                                R"("s5bNoise":"chip","mmc5PhaseReset":"chip",)"
+                                                R"("video":"fast","triangle":"hold")")))
                 .ok);
     CHECK(core->config().region == 0);
     run(rig);
@@ -288,6 +291,8 @@ TEST_CASE("each knob reaches its core at the start of the next block of the plan
     CHECK(core->apuFlushCycleLength() != window);  // the live window, re-thresholded
     CHECK(core->config().s5bNoise == static_cast<std::uint32_t>(CartridgeAccuracy::Chip));
     CHECK(core->config().mmc5PhaseReset == static_cast<std::uint32_t>(CartridgeAccuracy::Chip));
+    CHECK(core->config().video == static_cast<std::uint32_t>(NesVideo::Fast));
+    CHECK(core->config().triangle == static_cast<std::uint32_t>(NesTriangle::Hold));
 }
 
 TEST_CASE("a NES knob restarts or resets its core only where the core's own setter does, in the block the plan lands",
@@ -422,7 +427,8 @@ TEST_CASE("a Mesen node's build carries every knob of its type, checked field by
                                                     R"("s5bNoise":"chip","mmc5PhaseReset":"chip",)"
                                                     R"("sdRoot":")" + sdRoot + R"(","fifo":"hardware",)"
                                                     R"("fifoDepth":4096,"fifoBytesPerSecond":150000,"n8Link":"off",)"
-                                                    R"("n8LinkRttUs":3000,"channelExportMode":"individualMono")")))
+                                                    R"("n8LinkRttUs":3000,"channelExportMode":"individualMono",)"
+                                                    R"("video":"fast","triangle":"hold")")))
                     .ok);
         const auto* const core = dynamic_cast<const MesenNesSystem*>(rig.builtCore(1));
         REQUIRE(core != nullptr);
@@ -439,6 +445,8 @@ TEST_CASE("a Mesen node's build carries every knob of its type, checked field by
         CHECK(cfg.n8Link == 1u);  // "off"
         CHECK(cfg.n8LinkRttUs == 3000);
         CHECK(cfg.channelExportMode == 3);
+        CHECK(cfg.video == static_cast<std::uint32_t>(NesVideo::Fast));
+        CHECK(cfg.triangle == static_cast<std::uint32_t>(NesTriangle::Hold));
     }
     SECTION("Master System") {
         auto rig = mesenRig();

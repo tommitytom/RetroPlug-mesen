@@ -637,6 +637,13 @@ struct NesConfig
 	bool Sunsoft5bNoiseEnabled = true;   //false: no noise generator, so the tone-AND-noise mixer mutes
 	bool Mmc5PulsePhaseReset = true;     //false: a $5003/$5007 write does not reset the duty sequencer
 
+	//RetroPlug: speed knobs (the Mesen pack's docs/handheld-perf-design.md, section 3); both off is the stock core.
+	//RpFastVideo: the PPU plans each frame (lite / partial / full) and draws only what can have changed (NesPpu's
+	//RpPlanFrame); MesenNesSystem sets it only for a mapper on its allowlist. RpTriangleHold: a period-0/1 triangle
+	//outputs its mean instead of stepping every CPU cycle (TriangleChannel::Run).
+	bool RpFastVideo = false;
+	bool RpTriangleHold = false;
+
 	bool UseCustomVsPalette = false;
 	
 	OverscanDimensions NtscOverscan = {};

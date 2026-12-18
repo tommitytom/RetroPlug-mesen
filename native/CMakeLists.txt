@@ -113,6 +113,7 @@ retroplug_add_test_binary(
              test/MesenPackLicence.test.cpp      # the staged pack carries Mesen's GPL text
              test/MesenNodes.test.cpp            # a Mesen node renders, applies its settings and params as its core does
              test/MesenRenderThreads.test.cpp    # a render on a reused or a parallel thread equals a direct run
+             test/NesSpeedKnobs.test.cpp         # the speed knobs reach the core, live; the fast-video mapper allowlist
     LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost

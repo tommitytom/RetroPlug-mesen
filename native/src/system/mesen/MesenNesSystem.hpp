@@ -142,6 +142,17 @@ public:
     // The cartridge sound chip's level as a percentage (100 = unity), applied to every expansion channel
     // Mesen mixes. Live - the mixer re-reads its volume scalars each buffer.
     void setExpansionVolume(std::uint32_t percent);
+    // The speed knobs (docs/handheld-perf-design.md section 3.1), concrete values only: the host resolved the role's
+    // `auto` before the document reached the node. Live and value-guarded; NesVideo / NesTriangle ordinals.
+    void setVideo(std::uint32_t mode);
+    void setTriangle(std::uint32_t mode);
+    // Whether the triangle channel is told to hold its output (triangle Hold). For tests / introspection.
+    bool triangleHoldActive() const;
+    // The iNES mappers fast video may run on: those whose IRQ, if they have one, is not derived from PPU fetches
+    // (NROM 0, UxROM 2, CNROM 3, AxROM 7, N163 19, VRC6 24/26, UNROM-512 30, FME-7 69, VRC7 85), and MMC5 (5), whose
+    // fetch-derived scanline IRQ the PPU keeps on its dot through BaseMapper::SetPpuLiteBusy. Not the MMC3 family,
+    // which counts A12.
+    static bool fastVideoMapperAllowed(std::uint16_t mapperId);
     // Arm/disarm the per-channel tap AFTER construct, so a plugin routing change (Engine::syncTap)
     // can reach the split modes without rebuilding the core the way setRegion does — a routing flip must
     // not reset a playing game. Same modes as MesenNesConfig::channelExportMode (0 = off/Mix, 1 = pins,
@@ -202,6 +213,9 @@ private:
     // Restore a savestate seed over the battery seedSramAndState() already put into the core.
     bool loadStateBytes(const std::vector<std::uint8_t>& bytes) override;
 
+    // Push the speed knobs onto Mesen's NesConfig, where the PPU and the triangle read them.
+    void applySpeedKnobs();
+
     // The mix path's drain scratch and the tap's per-stream drains, sized at activation (SystemBase::blockFrames):
     // a block's audio path must not allocate (docs/modular-graph-phase-c4-design.md section 4).
     void          sizePerBlockBuffers(std::uint32_t frames);
@@ -223,6 +237,8 @@ private:
     std::unique_ptr<MesenNesDebugSession> debugSession_;
     FrameBufferTriple                 frames_{kPixelWidth, kPixelHeight};
     bool                              activated_      = false;
+    std::uint16_t                     mapperId_ = 0;               // the loaded cart's iNES mapper, read at activation
+    bool                              fastVideoMapperOk_ = false;  // fastVideoMapperAllowed(mapperId_)
     double                            sampleRate_     = 44100.0;
     ExpSmoother                       gainSmoother_;
     std::vector<float>                stereoAccum_;   // 2 * one block of the largest block size
