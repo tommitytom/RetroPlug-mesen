@@ -9,7 +9,7 @@
 // interleave in true sample order regardless of enqueue order.
 //
 // These checks exercise the role's gate/rebase directly (no emulator needed — the queue/FIFO don't touch
-// the CPU), the way SameBoySerialTiming does for the GB serial gate. Run via `pnpm test:plugin`.
+// the CPU), the way SameBoySerialTiming does for the GB serial gate. Run by tools/ci.sh.
 
 #include <cstdint>
 #include <memory>

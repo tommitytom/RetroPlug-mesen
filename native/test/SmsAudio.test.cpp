@@ -25,7 +25,7 @@
 // fidelity, cadence invariance). Those need determinism pinning and a cadence knob, and they land
 // with the sync work.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <algorithm>
 #include <cmath>
@@ -46,10 +46,10 @@
 #include "transport/FrameBufferTriple.hpp"
 
 #ifndef RP_SMS_ROM_PATH
-#error "RP_SMS_ROM_PATH must be defined (path to resources/roms/smsggdj_v0_45.sms)"
+#error "RP_SMS_ROM_PATH must be defined (path to test/roms/smsggdj_v0_45.sms)"
 #endif
 #ifndef RP_GG_ROM_PATH
-#error "RP_GG_ROM_PATH must be defined (path to resources/roms/smsggdj_v0_45.gg)"
+#error "RP_GG_ROM_PATH must be defined (path to test/roms/smsggdj_v0_45.gg)"
 #endif
 
 namespace {

@@ -114,6 +114,17 @@ static_assert(static_cast<std::uint32_t>(NesRegion::Auto) == static_cast<std::ui
 static_assert(static_cast<std::uint32_t>(CartridgeAccuracy::Chip) == 0,
               "the accuracy switches read mode 0 as the documented chip");
 
+// The ConsoleRegion the NES core runs at for a NesRegion ordinal. NtscJapan is the Famicom's region, and a Famicom runs
+// NTSC timing, so the core gets Ntsc for it: upstream's NES has no NtscJapan timing at all (its region menu offers
+// Auto, NTSC, PAL and Dendy; NtscJapan is the Master System's), and every region switch in Core/NES falls through for
+// it. The APU frame counter then keeps a zero step table and NesApu::Run spins forever, from the power-on cycles of
+// LoadRom on, and a live switch runs the noise and DMC on the PAL period tables. The config keeps the value it was
+// given, so the role reads back as written.
+ConsoleRegion nesConsoleRegion(std::uint32_t region) {
+    if (region == static_cast<std::uint32_t>(NesRegion::NtscJapan)) return ConsoleRegion::Ntsc;
+    return static_cast<ConsoleRegion>(region);
+}
+
 void configureNes(Emulator& emu, std::uint32_t region, bool removeSpriteLimit,
                   std::uint32_t s5bNoise, std::uint32_t mmc5PhaseReset, std::uint32_t expansionVolume) {
     EmuSettings* settings = emu.GetSettings();
@@ -128,7 +139,7 @@ void configureNes(Emulator& emu, std::uint32_t region, bool removeSpriteLimit,
     }
     applyExpansionVolume(cfg, expansionVolume);
     // TS-owned "mesen" role knobs, seeded before LoadRom so region is correct from power-on.
-    cfg.Region = static_cast<ConsoleRegion>(region);
+    cfg.Region = nesConsoleRegion(region);
     cfg.RemoveSpriteLimit = removeSpriteLimit;
     // 0 = the documented chip behaviour, 1 = match the Everdrive N8's FPGA cores.
     cfg.Sunsoft5bNoiseEnabled = (s5bNoise == 0);
@@ -367,7 +378,7 @@ void MesenNesSystem::setRegion(std::uint32_t region) {
     // Without the explicit UpdateRegion the console silently keeps its old timing, and a ROM that measures
     // the frame length to detect PAL (BlipToaster does) goes on tuning itself for the previous region.
     if (emu_) {
-        emu_->GetSettings()->GetNesConfig().Region = static_cast<ConsoleRegion>(region);
+        emu_->GetSettings()->GetNesConfig().Region = nesConsoleRegion(region);
         if (auto* console = dynamic_cast<NesConsole*>(emu_->GetConsole().get())) {
             console->UpdateRegion(/*forceUpdate=*/true);
         }

@@ -1,0 +1,524 @@
+{
+ "gba": {
+  "nodes": [],
+  "cyclers": {}
+ },
+ "nes": {
+  "nodes": [
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-region",
+    "kind": "cycler",
+    "label": "Region: Auto"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-spritelimit",
+    "kind": "cycler",
+    "label": "Remove Sprite Limit: Off"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-apu-latency",
+    "kind": "cycler",
+    "label": "APU Latency: 1.4 ms"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-exp-volume",
+    "kind": "cycler",
+    "label": "Expansion Volume: 100% (unity)"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-drive-cart",
+    "kind": "cycler",
+    "label": "Drive Real Cart: On"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-sdroot",
+    "kind": "action",
+    "label": "SD Card: Scratch"
+   }
+  ],
+  "cyclers": {
+   "sys-nes-region": {
+    "default": "Region: Auto",
+    "steps": [
+     {
+      "label": "Region: NTSC",
+      "stored": {
+       "region": "ntsc"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: PAL",
+      "stored": {
+       "region": "pal"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: Dendy",
+      "stored": {
+       "region": "dendy"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: NTSC-J",
+      "stored": {
+       "region": "ntscJapan"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: Auto",
+      "stored": {
+       "region": "auto"
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-spritelimit": {
+    "default": "Remove Sprite Limit: Off",
+    "steps": [
+     {
+      "label": "Remove Sprite Limit: On",
+      "stored": {
+       "removeSpriteLimit": true
+      },
+      "staged": []
+     },
+     {
+      "label": "Remove Sprite Limit: Off",
+      "stored": {
+       "removeSpriteLimit": false
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-apu-latency": {
+    "default": "APU Latency: 1.4 ms",
+    "steps": [
+     {
+      "label": "APU Latency: 3.0 ms",
+      "stored": {
+       "apuLatencyMs": 3
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 5.0 ms",
+      "stored": {
+       "apuLatencyMs": 5
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 0.5 ms",
+      "stored": {
+       "apuLatencyMs": 0.5
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 1.0 ms",
+      "stored": {
+       "apuLatencyMs": 1
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 1.4 ms",
+      "stored": {
+       "apuLatencyMs": 1.4
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-exp-volume": {
+    "default": "Expansion Volume: 100% (unity)",
+    "steps": [
+     {
+      "label": "Expansion Volume: 125%",
+      "stored": {
+       "expansionVolume": 125
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 150%",
+      "stored": {
+       "expansionVolume": 150
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 200%",
+      "stored": {
+       "expansionVolume": 200
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: Off",
+      "stored": {
+       "expansionVolume": 0
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 25%",
+      "stored": {
+       "expansionVolume": 25
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 50%",
+      "stored": {
+       "expansionVolume": 50
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 75%",
+      "stored": {
+       "expansionVolume": 75
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 100% (unity)",
+      "stored": {
+       "expansionVolume": 100
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-drive-cart": {
+    "default": "Drive Real Cart: On",
+    "steps": [
+     {
+      "label": "Drive Real Cart: Off",
+      "stored": {
+       "driveRealCart": false
+      },
+      "staged": []
+     },
+     {
+      "label": "Drive Real Cart: On",
+      "stored": {
+       "driveRealCart": true
+      },
+      "staged": []
+     }
+    ]
+   }
+  }
+ },
+ "sms": {
+  "nodes": [
+   {
+    "parent": "inst-system",
+    "id": "sys-sms-fm",
+    "kind": "cycler",
+    "label": "FM Audio: On"
+   }
+  ],
+  "cyclers": {
+   "sys-sms-fm": {
+    "default": "FM Audio: On",
+    "steps": [
+     {
+      "label": "FM Audio: Off",
+      "stored": {
+       "enableFm": false
+      },
+      "staged": []
+     },
+     {
+      "label": "FM Audio: On",
+      "stored": {
+       "enableFm": true
+      },
+      "staged": []
+     }
+    ]
+   }
+  }
+ },
+ "gg": {
+  "nodes": [
+   {
+    "parent": "inst-system",
+    "id": "sys-sms-fm",
+    "kind": "cycler",
+    "label": "FM Audio: On"
+   }
+  ],
+  "cyclers": {
+   "sys-sms-fm": {
+    "default": "FM Audio: On",
+    "steps": [
+     {
+      "label": "FM Audio: Off",
+      "stored": {
+       "enableFm": false
+      },
+      "staged": []
+     },
+     {
+      "label": "FM Audio: On",
+      "stored": {
+       "enableFm": true
+      },
+      "staged": []
+     }
+    ]
+   }
+  }
+ },
+ "hand-nes": {
+  "nodes": [
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-region",
+    "kind": "cycler",
+    "label": "Region: Auto"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-spritelimit",
+    "kind": "cycler",
+    "label": "Remove Sprite Limit: Off"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-apu-latency",
+    "kind": "cycler",
+    "label": "APU Latency: 5.0 ms"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-exp-volume",
+    "kind": "cycler",
+    "label": "Expansion Volume: Off"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-drive-cart",
+    "kind": "cycler",
+    "label": "Drive Real Cart: On"
+   },
+   {
+    "parent": "inst-system",
+    "id": "sys-nes-sdroot",
+    "kind": "action",
+    "label": "SD Card: Scratch"
+   }
+  ],
+  "cyclers": {
+   "sys-nes-region": {
+    "default": "Region: Auto",
+    "steps": [
+     {
+      "label": "Region: NTSC",
+      "stored": {
+       "region": "ntsc",
+       "removeSpriteLimit": false,
+       "apuLatencyMs": 6,
+       "expansionVolume": 0,
+       "driveRealCart": true,
+       "enableFm": true,
+       "s5bNoise": "n8",
+       "mmc5PhaseReset": "n8",
+       "channelExportMode": "mix",
+       "sdRoot": "",
+       "fifo": "instant",
+       "fifoDepth": 0,
+       "fifoBytesPerSecond": 0,
+       "n8Link": "auto",
+       "n8LinkRttUs": 2200
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: PAL",
+      "stored": {
+       "region": "pal"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: Dendy",
+      "stored": {
+       "region": "dendy"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: NTSC-J",
+      "stored": {
+       "region": "ntscJapan"
+      },
+      "staged": []
+     },
+     {
+      "label": "Region: Auto",
+      "stored": {
+       "region": "auto"
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-spritelimit": {
+    "default": "Remove Sprite Limit: Off",
+    "steps": [
+     {
+      "label": "Remove Sprite Limit: On",
+      "stored": {
+       "removeSpriteLimit": true
+      },
+      "staged": []
+     },
+     {
+      "label": "Remove Sprite Limit: Off",
+      "stored": {
+       "removeSpriteLimit": false
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-apu-latency": {
+    "default": "APU Latency: 5.0 ms",
+    "steps": [
+     {
+      "label": "APU Latency: 0.5 ms",
+      "stored": {
+       "apuLatencyMs": 0.5
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 1.0 ms",
+      "stored": {
+       "apuLatencyMs": 1
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 1.4 ms",
+      "stored": {
+       "apuLatencyMs": 1.4
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 3.0 ms",
+      "stored": {
+       "apuLatencyMs": 3
+      },
+      "staged": []
+     },
+     {
+      "label": "APU Latency: 5.0 ms",
+      "stored": {
+       "apuLatencyMs": 5
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-exp-volume": {
+    "default": "Expansion Volume: Off",
+    "steps": [
+     {
+      "label": "Expansion Volume: 25%",
+      "stored": {
+       "expansionVolume": 25
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 50%",
+      "stored": {
+       "expansionVolume": 50
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 75%",
+      "stored": {
+       "expansionVolume": 75
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 100% (unity)",
+      "stored": {
+       "expansionVolume": 100
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 125%",
+      "stored": {
+       "expansionVolume": 125
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 150%",
+      "stored": {
+       "expansionVolume": 150
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: 200%",
+      "stored": {
+       "expansionVolume": 200
+      },
+      "staged": []
+     },
+     {
+      "label": "Expansion Volume: Off",
+      "stored": {
+       "expansionVolume": 0
+      },
+      "staged": []
+     }
+    ]
+   },
+   "sys-nes-drive-cart": {
+    "default": "Drive Real Cart: On",
+    "steps": [
+     {
+      "label": "Drive Real Cart: Off",
+      "stored": {
+       "driveRealCart": false
+      },
+      "staged": []
+     },
+     {
+      "label": "Drive Real Cart: On",
+      "stored": {
+       "driveRealCart": true
+      },
+      "staged": []
+     }
+    ]
+   }
+  }
+ }
+}

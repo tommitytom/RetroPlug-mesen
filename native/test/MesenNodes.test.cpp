@@ -383,6 +383,26 @@ TEST_CASE("a NES node gives its core every knob its settings carry as it builds 
     CHECK(core->config().mmc5PhaseReset == 1);  // absent: as built
 }
 
+TEST_CASE("a NES node built at ntscJapan, the Famicom's region, renders what a core built at ntsc renders",
+          "[mesen][mesen-node][settings]") {
+    // Upstream's NES has no NtscJapan timing (NesApu::Run would spin on a zero frame-counter step table): the core
+    // runs a Famicom on NTSC timing, so the two builds are the same console, bit for bit, while the node keeps the
+    // value it was given.
+    MesenNesConfig cfg;
+    cfg.romPath = RP_BLIPTOASTER_ROM_PATH;
+    cfg.region = static_cast<std::uint32_t>(NesRegion::Ntsc);
+    auto direct = std::make_unique<MesenNesSystem>(1, cfg, readFile(RP_BLIPTOASTER_ROM_PATH));
+    direct->onActivate(kRate);
+    auto rig = mesenRig();
+    REQUIRE(rig.set(knobbed("rp.mesen.nes", rig.boot("rp.mesen.nes", 1, R"("region":"ntscJapan")"))).ok);
+    auto* const core = dynamic_cast<MesenNesSystem*>(rig.builtCore(1));
+    REQUIRE(core != nullptr);
+    CHECK(core->config().region == static_cast<std::uint32_t>(NesRegion::NtscJapan));
+    Direct d({direct.get()}, 2, {{0, 1}});
+    CHECK(compare(rig, d, 3.0, afterBoot(*direct, *core)) == "");
+    CHECK(sounds(d));
+}
+
 TEST_CASE("a Mesen node's build carries every knob of its type, checked field by field on the core it built",
           "[mesen][mesen-node][settings]") {
     // A field a type's config() forgets is seeded as applied and never reaches the core, which no twin at the defaults

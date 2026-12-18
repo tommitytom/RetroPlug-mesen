@@ -11,7 +11,7 @@
 //
 // This exercises rp::NesEverdriveFifo directly (no CPU/emulator needed) via its
 // $40F0/$40F1 register interface, replaying the boot exchange and asserting the
-// FIFO is fully drained afterwards. Run via `pnpm test:plugin` (retroplug-audio-test).
+// FIFO is fully drained afterwards. Run by tools/ci.sh (retroplug-mesen-test).
 //
 // It also covers the rest of the Edio surface a cartridge actually drives: the SD-card file API,
 // the NES→host back-channel (CMD_USB_WR), and the CMD_F_FRD_MEM DMA with its $40FF handshake, all

@@ -16,7 +16,7 @@
 // repetition, the same way the SMS case does. Reproducing the EPSM crash would need an EPSM cart in the
 // tree, and ASan cannot help either - both frames live in the uninstrumented libmesen.a.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <cstdint>
 #include <cstdio>

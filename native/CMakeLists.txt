@@ -2,8 +2,7 @@
 # vendored `mesen` library, their configs, the global init and the NES debug session, the video and audio devices, the
 # shared block tail, the emulated N8 FIFO and its reliable link role, the SMS sync role, the consoles' button tables and
 # ROM gates, the three build functions their nodes' requests carry (rp.host.systems/3), and the three node types. Added
-# by retroplug_package(mesen): RetroPlug's configure in its checkout, or this repo's root CMakeLists.txt against the
-# pack SDK.
+# by retroplug_package(mesen), from this repo's root CMakeLists.txt against the pack SDK.
 #
 # It builds on the system package's contract and on the node SDK, and declares the n8-wire package: NesN8FifoRole speaks
 # BlipToaster's reliable link (transport/N8ReliableLink.hpp) from the cart's side, and rp.mesen.nes's expansion-volume
@@ -15,13 +14,13 @@
 # "debug/Cc65DbgParser.hpp" are what the sources and the engine's tests spell.
 
 # --- mesen: the emulator, ../deps/mesen (SourMesen/Mesen2 with RetroPlug's marked edits; ../AGENTS.md). Its binary dir
-# is build/deps/mesen, where it was when the root added it (tools/build-mesen-all-consoles.sh reads libmesen.a there).
+# is build/deps/mesen, where it was when the root added it (tools/build-all-consoles.sh reads libmesen.a there).
 # This file runs inside retroplug_package()'s variable scope (cmake/packages.cmake), so what the core reads is a cache
 # entry: the switches below reach the subdirectory and a -D still overrides them.
 #
 # The consoles RetroPlug never runs are compiled out (../deps/mesen/CMakeLists.txt): the Super Nintendo with the Game
 # Boy (Super Game Boy couples them), the PC Engine and the WonderSwan. These are cache defaults, so only a configure
-# that passes -D...=ON builds the rest (tools/build-mesen-all-consoles.sh, which proves that side). NES, GBA and SMS are
+# that passes -D...=ON builds the rest (tools/build-all-consoles.sh, which proves that side). NES, GBA and SMS are
 # always built.
 set(MESEN_ENABLE_SNES OFF CACHE BOOL "Build Mesen's Super Nintendo and Game Boy cores")
 set(MESEN_ENABLE_PCE OFF CACHE BOOL "Build Mesen's PC Engine core")
@@ -63,8 +62,8 @@ target_link_libraries(retroplug-mesen
 # reliable-link role n8-wire's sender talks to), the NES and SMS teardown survival, the SMS/GG boot, visible geometry
 # and PSG, the GBA's firmware choice and block triad, the shared drain tail, and Mesen's own shared pieces this fork
 # patches for the block thread. Every case builds its core (or its role) directly, so this binary links no shell target;
-# the sender's half of the reliable link is the N8 pack's own test binary's. Run by `pnpm test:plugin`.
-# Its ROMs are this repo's own copies (test/roms/), so it builds the same in RetroPlug's checkout and on its own.
+# the sender's half of the reliable link is the N8 pack's own test binary's. Run by tools/ci.sh.
+# Its ROMs are this repo's own copies (test/roms/).
 #
 # It also holds the cases a Mesen node or core is the subject of, built directly or through the SDK's node rig: the
 # audio ring and the block thread's allocation promise, the tap, the ingress queues, the frames each console publishes,

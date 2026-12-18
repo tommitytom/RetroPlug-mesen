@@ -41,7 +41,7 @@ using namespace rp::host::knobs;  // Within, Label, valueOf and moved: the syste
 // (system/SystemNode.hpp). This unnamed namespace rather than `knobs` itself, which every package reaches: a type two
 // packages defined differently would be an ODR violation no linker reports.
 
-// The store's own bounds (packages/mesen/ts/app.ts clampedNumber(0.25, 6.0, 1.4)).
+// The store's own bounds (ts/app.ts clampedNumber(0.25, 6.0, 1.4)).
 struct ApuLatencyRange {
     static constexpr double min = 0.25, max = 6.0;  // milliseconds
 };
@@ -50,14 +50,14 @@ struct ApuLatencyRange {
 // so a field that ever defaulted it with rfl::DefaultIfMissing would throw instead of taking a value.
 using ApuLatencyMs = rfl::Validator<double, Within<ApuLatencyRange>>;
 
-// The construct-time fields' labels (packages/mesen/ts/enums.ts): the cart FIFO's profile, the N8 reliable link's mode,
+// The construct-time fields' labels (ts/enums.ts): the cart FIFO's profile, the N8 reliable link's mode,
 // and the NES per-channel export mode. An enumerator's name is its label with the first letter lowercased, and the
 // ordinals are the ones the core's config takes.
 enum class FifoProfile : std::uint32_t { Instant = 0, Hardware = 1 };
 enum class N8LinkMode : std::uint32_t { Auto = 0, Off = 1 };
 enum class ChannelExportMode : std::uint32_t { Mix = 0, StereoModPins = 1, PinsPlusRef = 2, IndividualMono = 3 };
 
-// The ranges the store clamps its ints to (packages/mesen/ts/app.ts clampedInt), refused outside rather than clamped, as
+// The ranges the store clamps its ints to (ts/app.ts clampedInt), refused outside rather than clamped, as
 // C2's numbers are: 0 means "take the profile's value" for the two FIFO overrides, so 0 is in range.
 struct FifoDepthRange {
     static constexpr int min = 0, max = 1 << 20;
@@ -355,6 +355,6 @@ const rp_package* mesenPackage() {
 
 }  // namespace rp::host
 
-// The package's entry, named in packages/mesen/package.json: what a product's generated registration calls
+// The package's entry, named in package.json: what a product's generated registration calls
 // (rp_register_packages, graph/Packages.hpp).
 extern "C" const rp_package* rp_mesen_package(void) { return rp::host::mesenPackage(); }

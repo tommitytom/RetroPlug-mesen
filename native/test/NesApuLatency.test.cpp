@@ -5,7 +5,7 @@
 // real render at different latencies still produces valid audio — i.e. changing it live doesn't break or
 // silence the mix path.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +22,7 @@
 #include "transport/MidiTypes.hpp"
 
 #ifndef RP_BLIPTOASTER_ROM_PATH
-#error "RP_BLIPTOASTER_ROM_PATH must be defined (path to resources/roms/bliptoaster.nes)"
+#error "RP_BLIPTOASTER_ROM_PATH must be defined (path to test/roms/bliptoaster.nes)"
 #endif
 
 namespace {

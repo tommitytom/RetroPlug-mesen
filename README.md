@@ -2,8 +2,8 @@
 
 RetroPlug's Mesen pack: the NES, GBA, SMS and Game Gear consoles, emulated by a vendored copy of
 [SourMesen/Mesen2](https://github.com/SourMesen/Mesen2) (currently at upstream `b9fa69d`, with RetroPlug's marked
-edits). It is one package of [RetroPlug](https://github.com/tommitytom/RetroPlug), loaded at run time as a downloadable
-pack.
+edits). It is a downloadable pack for [RetroPlug](https://github.com/tommitytom/RetroPlug), which loads it at run time;
+it builds and tests against RetroPlug's pack SDK alone.
 
 ## Licence
 
@@ -16,8 +16,6 @@ pack.
 - `bliptoaster*.nes` and `bliptoaster.dbg` (the hand-written label file the pinned addresses come from) are
   BlipToaster's, MIT: `test/roms/LICENSE-bliptoaster`.
 - `smsggdj_v0_45.sms`, `.gg` and `.sav` are smsggdj's, MIT: `test/roms/LICENSE-smsggdj`.
-
-Each is byte-identical to RetroPlug's `resources/roms/` copy.
 
 A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads it from the folder a by-hand run names
 with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it.
@@ -45,6 +43,12 @@ the folder is flat, with a helper beside the tests, and a relative import spells
 smsggdj ROM, which has a sibling `.sav`, or a battery NES) is copied with its `.sav` to `configDir()` and booted
 from the copy, since a rebuild flushes into the sibling. The roles these tests see are Mesen's and n8's
 (`nes-n8-midi`), from the SDK's CLI; the cart packages' roles are their own repos' since RetroPlug's part 6.
+
+Some files of `test/cli` are records a test holds the run to, each written only by its test's update variable, whose
+diff is read before it is committed: `recorded-consoles.json` (`RP_MESEN_CONSOLES_UPDATE=1`, `console-tables`) and
+`recorded-menu.json` (`RP_MESEN_MENU_UPDATE=1`, `menu-recorded`) and `recorded-knobs.json`
+(`RP_MESEN_KNOBS_UPDATE=1`, `console-knobs`). Each was first recorded when its tests moved here from RetroPlug, and held
+equal then to the record RetroPlug kept (each record's test names where).
 
 ## The parity tests
 
@@ -82,21 +86,42 @@ platforms, with the licence, RetroPlug API level, SDK commit and SHA-256s in the
 
 ## How it builds
 
-- **On its own**, against RetroPlug's pack SDK: `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins
-  (a RetroPlug CI run's artifact; needs `gh`, signed in, and Node; until `sdk.json` exists, or to use a local RetroPlug
-  build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then `tools/ci.sh .retroplug-sdk build` typechecks `ts/`
-  and `examples/` against the SDK's contract declarations (`types/`, with the TypeScript the SDK installed), builds the
-  pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs `retroplug-mesen-test` and the CLI tests in
-  `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a C++20 compiler (on Windows, in the MSVC
-  environment, with Git Bash). The local archive is a RetroPlug build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its
-  `retroplug-sdk` target). On macOS, CI signs and notarizes the module (`tools/sign-pack.sh`) when the repo
-  holds the six `MACOS_*` secrets; without them it builds an unsigned pack and says so in a notice.
-- **Inside a RetroPlug checkout**, which mounts this repo at `packages/mesen`: RetroPlug's own build makes the pack at
-  `build/packs/mesen/<version>/` and stages it beside the dev binaries; follow the
-  [Building section of RetroPlug's README](https://github.com/tommitytom/RetroPlug#building). `package.json` names the
-  `@retroplug/*` contracts it imports in `retroplug.requires` (`devRequires` for the tests); RetroPlug's `.pnpmfile.cjs`
-  links them as workspace packages there, and the build on its own runs no package manager over them (the SDK's
-  declarations stand in).
+Against RetroPlug's pack SDK, the only way it builds (RetroPlug's tree builds no pack):
+
+- `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins (a RetroPlug CI run's artifact; needs `gh`,
+  signed in, and Node; to use a local RetroPlug build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then
+  `tools/ci.sh .retroplug-sdk build` typechecks `ts/` and `examples/` against the SDK's contract declarations (`types/`,
+  with the TypeScript the SDK installed), builds the pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs
+  `retroplug-mesen-test` and the CLI tests in `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a
+  C++20 compiler (on Windows, in the MSVC environment, with Git Bash). The local archive is a RetroPlug build's
+  `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target). On macOS, CI signs and notarizes the module
+  (`tools/sign-pack.sh`) when the repo holds the six `MACOS_*` secrets; without them it builds an unsigned pack and says
+  so in a notice.
+- `package.json` names the `@retroplug/*` contracts the pack imports in `retroplug.requires` (`devRequires` for the
+  tests); no package manager runs over them: the SDK's declarations stand in. After the fetch, `npm run typecheck`
+  checks `ts/` and `examples/` against them with the SDK's TypeScript (`tsconfig.json` extends
+  `.retroplug-sdk/types/tsconfig.json`), as `tools/ci.sh` does, and an editor reads the same config.
+- `tools/build-all-consoles.sh <sdk dir>` is the per-console compile-out proof: every console ON (Release, the pack's
+  module must hold all four), and with `--off` every console OFF at -O0 (the archive must reference nothing it does not
+  define). CI's linux-x64 leg runs `--off`; an upstream merge runs both (`AGENTS.md`).
+
+## Known gaps
+
+What RetroPlug tested of this pack until Mesen left it, with nothing here in its place yet. Each is work, not a rule:
+
+- **The Reaper leg `n8-midi-timing`.** A NES's MIDI timing through the real VST3 in Reaper (BlipToaster on Mesen,
+  with the author of its project), which RetroPlug ran until Mesen left it. This repo has no DAW harness, and the SDK
+  ships no plugin binary or Reaper harness yet: RetroPlug's spec/07 entry "A DAW harness in the SDK" is that work, and
+  once it lands the leg returns here (its scripts and fixtures are in RetroPlug's history at `e337fdcac`). RetroPlug's
+  `reaper:mgb-midi-timing` and its LSDj legs still hold the shell's own DAW timing.
+- **`nes-bench`.** The per-block cost and JS allocation of a NES core with its `rp.n8.midi-to-fifo` node under a MIDI
+  workload. It means something only on a `RETROPLUG_PROFILE` host, which the SDK does not ship; RetroPlug still holds
+  the node's own cost (`ScriptBench.test.cpp`).
+- **Storages and boot settings.** A CLI session cannot read a system's storages or a node's boot settings, so "a
+  non-string `sdRoot` boots at the scratch card" and the Game Gear's `gameGear` node setting (and its absence on every
+  other node) are asserted only indirectly, through the picture a core publishes.
+- **A hung core.** The test harness has no per-test timeout, so it cannot interrupt a hung core: a regression of the
+  NTSC-J hang would stall CI rather than fail it.
 
 ## Where it came from
 

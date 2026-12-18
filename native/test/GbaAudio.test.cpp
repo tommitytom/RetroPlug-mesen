@@ -17,7 +17,7 @@
 // is enabled, which is precisely why a silent ROM still drives this loop to completion. Asserting silence
 // would pin an accident of the stub rather than a property of the system.
 //
-// Run via `pnpm test:plugin`.
+// Run by tools/ci.sh (retroplug-mesen-test).
 
 #include <algorithm>
 #include <cstdint>

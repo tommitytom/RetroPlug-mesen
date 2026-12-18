@@ -11,7 +11,8 @@
 // backends handle the concrete configs uniformly.
 
 // The console region, Mesen's ConsoleRegion ordinal for ordinal (Core/Shared/SettingTypes.h, a header this one keeps
-// out of the rest of the codebase), so MesenNesConfig::region holds either.
+// out of the rest of the codebase), so MesenNesConfig::region holds either. NtscJapan reaches the NES core as Ntsc
+// (MesenNesSystem's nesConsoleRegion): upstream's NES has no timing of its own for it.
 enum class NesRegion : std::uint32_t {
     Auto      = 0,
     Ntsc      = 1,
@@ -32,7 +33,7 @@ struct MesenNesConfig {
     using Tag = rfl::Literal<"nes">;
 
     float         gainDb   = 0.0f;
-    // TS-owned "mesen" system-role knobs (packages/mesen/ts/app.ts). region = ConsoleRegion
+    // TS-owned "mesen" system-role knobs (ts/app.ts). region = ConsoleRegion
     // (0=Auto,1=Ntsc,2=Pal,3=Dendy,4=NtscJapan) - configureNes runs before LoadRom, so it is a construct-time field, and
     // a change is a rebuilt system (setRoleConfig). removeSpriteLimit toggles the PPU 8-sprites/line cap (live).
     std::uint32_t region            = 0;

@@ -1,4 +1,4 @@
 {
-  "extends": ["../../tsconfig.base.json", "../retroplug/tsconfig.host-modules.json"],
+  "extends": "./.retroplug-sdk/types/tsconfig.json",
   "include": ["ts", "examples"]
 }

@@ -1,9 +1,11 @@
-# pnpm's links, made by RetroPlug's workspace install
+# a package manager's links (nothing here runs one; tools/fetch-sdk.sh installs into the SDK folder)
 node_modules/
 # tools/fetch-sdk.sh's default folder and a local build, when this repo is checked out on its own
 .retroplug-sdk/
 build/
 build-ci/
+build-all/
+build-all-off/
 # what retroplug-cli writes beside a test folder that imports its SDK (the declarations, for an editor)
 test/sdk/
 test/.rp-test-build/
