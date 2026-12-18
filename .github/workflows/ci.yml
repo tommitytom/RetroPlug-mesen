@@ -127,6 +127,12 @@ jobs:
           MACOS_NOTARY_TEAM_ID: ${{ runner.os == 'macOS' && secrets.MACOS_NOTARY_TEAM_ID || '' }}
         run: tools/ci.sh .retroplug-sdk build-ci
 
+      # Every console OFF at -O0, so a call into a compiled-out console that a Release link folds away is caught. Linux
+      # x64 only: the scan reads GNU nm output. The ON mode is run by hand at an upstream merge (AGENTS.md).
+      - name: Compile-out proof (consoles OFF, -O0)
+        if: matrix.platform == 'linux-x64'
+        run: tools/build-all-consoles.sh .retroplug-sdk --off build-all-off
+
       - name: Build and test (in the MSVC environment)
         if: runner.os == 'Windows'
         shell: cmd
