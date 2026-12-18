@@ -1,0 +1,41 @@
+{
+ "cases": {
+  "mmc5-midi-savestate": {
+   "midiOut": {
+    "count": 0,
+    "fnv": "811c9dc5"
+   },
+   "ram": {
+    "0": {
+     "fnv": "e090a467",
+     "length": 2048
+    }
+   },
+   "segments": [
+    {
+     "frames": 72000,
+     "lanes": [
+      "a79a21c5 0",
+      "a79a21c5 0"
+     ]
+    },
+    {
+     "frames": 105600,
+     "lanes": [
+      "79da7a41 0.05306",
+      "79da7a41 0.05306"
+     ]
+    },
+    {
+     "frames": 105600,
+     "lanes": [
+      "b2cf71b4 0.06759",
+      "b2cf71b4 0.06759"
+     ]
+    }
+   ],
+   "sram": {}
+  }
+ },
+ "target": "linux-x64-gnu13"
+}
