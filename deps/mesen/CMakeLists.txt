@@ -154,11 +154,11 @@ target_compile_definitions(mesen PUBLIC
 # for NES perf there — JS is ~0.5% of the block, the emulator core dominates. Free at runtime.
 #
 # Not free at BUILD time, though: it makes every mesen object LTO bitcode, so each binary that links this lib (the Mesen
-# pack's module, the dev list's test binaries and the opt-in Node addon; no shipped product links it) re-runs codegen
-# over its objects (288 with the consoles RetroPlug does not run compiled out, 426 with MESEN_ENABLE_SNES/-PCE/-WS all
-# on). That's why it's opt-in (RETROPLUG_MESEN_LTO, declared in ../../native/CMakeLists.txt, the package's) rather than
-# always-on - release.yml turns it on for the pack's build, and the dev loop doesn't pay for it. Toggling the option
-# recompiles mesen.
+# pack's module and this repo's test binaries) re-runs codegen over its objects (288 with the consoles RetroPlug
+# does not run compiled out, 426 with MESEN_ENABLE_SNES/-PCE/-WS all on). That's why it's opt-in
+# (RETROPLUG_MESEN_LTO, declared in ../../native/CMakeLists.txt, the package's) rather than always-on
+# - this repo's ci.yml sets RETROPLUG_MESEN_LTO=1 for a tag's (release) build, where tools/ci.sh passes
+# -DRETROPLUG_MESEN_LTO=ON, and the dev loop doesn't pay for it. Toggling the option recompiles mesen.
 if(RETROPLUG_MESEN_LTO)
     set_target_properties(mesen PROPERTIES
         INTERPROCEDURAL_OPTIMIZATION_RELEASE ON
