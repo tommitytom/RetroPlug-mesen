@@ -64,11 +64,12 @@ NesConfig& NesConsole::GetNesConfig()
 	return _emu->GetSettings()->GetNesConfig();
 }
 
-void NesConsole::ProcessCpuClock()
+void NesConsole::ProcessCpuClock() 
 {
 	//RetroPlug: MMC5's clock is a direct call, so it inlines here with or without a profile. Through the virtual, GCC's
 	//PGO inlines it only when MMC5 took at least half of the training's calls (it speculates one target, guarded),
-	//and the release training has no MMC5 cart. Every other mapper keeps upstream's hook flag and virtual call.
+	//and the release training has no MMC5 cart. MMC5::EnableCpuClockHook() returns true, so its hook flag is always set
+	//and skipping the check changes nothing. Every other mapper keeps upstream's hook flag and virtual call.
 	if(_mmc5) {
 		_mmc5->MMC5::ProcessCpuClock();
 	} else if(_mapper->HasCpuClockHook()) {
