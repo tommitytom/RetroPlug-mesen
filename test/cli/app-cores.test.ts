@@ -9,6 +9,8 @@
 // Moved from RetroPlug's test-native/app-cores.test.ts (part 3b).
 import { test, expect, skip, bootSession } from "retroplug-cli";
 import { resourcesDir } from "./resources.js";
+import { gbaRomIdle } from "./fixtures.js";
+import { stage, stageRom } from "./rig.js";
 
 // bliptoaster.nes + the smsggdj pair are committed in-repo; the GBA ROM lives only in the sibling
 // resources tree, which resourcesDir() names.
@@ -84,4 +86,29 @@ test("the Game Gear backend picks the GG machine, not SMS (geometry is the proof
   // (SmsConsole::LoadRom reads nothing else), so this covers the whole platform -> gameGear -> stageRom
   // chain in one assertion.
   bootsAndRenders(GG, "gg", 1000, { width: 160, height: 144 });
+});
+
+test("a NES boots on Mesen with the mesen role then the n8 MIDI role, an SMS and a GBA with the mesen role alone", () => {
+  // The SDK's CLI links the n8 package, whose ROM provider attaches `nes-n8-midi` to every NES after the core's own
+  // role; a Sega cart and a GBA get none. Moved from RetroPlug's tools/fixtures/ts-harness-console/tests/console.test.ts
+  // (the NES and SMS) and test/system-settings/registry.test.ts (the provider order for a NES and a GBA), which ran
+  // them while Mesen was part of RetroPlug.
+  const s = bootSession();
+  const cases: [string, string, string[]][] = [
+    [stageRom(s, NES, "roles-bliptoaster.nes"), "nes", ["mesen", "nes-n8-midi"]],
+    [stageRom(s, SMS, "roles-smsggdj.sms"), "sms", ["mesen"]],
+    [stage(s, "roles-idle.gba", gbaRomIdle()), "gba", ["mesen"]],
+  ];
+  for (const [rom, platform, kinds] of cases) {
+    const id = s.project.systems.addSystem(rom);
+    expect(id != null, rom).toBe(true);
+    try {
+      const view = s.project.systems.view().find((v) => v.id === id)!;
+      expect(view.platform, rom).toBe(platform);
+      expect(view.core, rom).toBe("mesen");
+      expect(view.roles.map((r) => r.kind), rom).toEqual(kinds);
+    } finally {
+      s.project.systems.removeSystem(id!);
+    }
+  }
 });
