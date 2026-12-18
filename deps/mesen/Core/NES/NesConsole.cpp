@@ -130,6 +130,9 @@ void NesConsole::Reset()
 	_apu->Reset(true);
 	_cpu->Reset(true, _region);
 	_controlManager->Reset(true);
+	//RetroPlug: the CPU's reset runs a few cycles; a lazily clocked expansion chip replays them now, so their deltas
+	//reach the mixer before it is cleared, as the per-cycle chip's did.
+	_mapper->FlushExpansionAudio();
 	_mixer->Reset();
 	if(_vsSubConsole) {
 		_vsSubConsole->Reset();

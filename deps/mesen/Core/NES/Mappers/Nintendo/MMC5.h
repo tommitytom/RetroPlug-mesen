@@ -221,7 +221,8 @@ private:
 	{
 		BaseProcessCpuClock();
 
-		_audio->Clock();
+		//RetroPlug: the audio chip is clocked lazily: it replays these cycles when something observes it
+		//(Mmc5Audio::Flush), so nothing runs per CPU cycle here.
 
 		if(_ppuIdleCounter) {
 			_ppuIdleCounter--;
@@ -300,6 +301,10 @@ protected:
 	bool ForceWorkRamSize() override { return true; }
 	bool AllowRegisterRead() override { return true; }
 	bool EnableCpuClockHook() override { return true; }
+	//RetroPlug: lazy MMC5. _audio does not exist yet while the console constructs the APU (NesApu::Reset runs before
+	//InitSpecificMapper).
+	void FlushExpansionAudio() override { if(_audio) _audio->Flush(); }
+	void ExpansionAudioFrameEnd() override { if(_audio) _audio->OnApuFrameEnd(); }
 	bool EnableCustomVramRead() override { return true; }
 
 	uint32_t GetSaveRamSize() override

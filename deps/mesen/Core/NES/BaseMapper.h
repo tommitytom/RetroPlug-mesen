@@ -217,6 +217,10 @@ public:
 
 	__forceinline bool HasCpuClockHook() { return _hasCpuClockHook; }
 	virtual void ProcessCpuClock();
+	// RetroPlug: an expansion audio chip clocked lazily (MMC5) replays its pending CPU cycles on FlushExpansionAudio,
+	// and restarts its stamps when the APU starts a new frame (ExpansionAudioFrameEnd). No-ops for every other mapper.
+	virtual void FlushExpansionAudio() {}
+	virtual void ExpansionAudioFrameEnd() {}
 	
 	__forceinline bool HasVramAddressHook() { return _hasVramAddressHook; }
 	virtual void NotifyVramAddressChange(uint16_t addr);
