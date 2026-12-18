@@ -20,6 +20,7 @@ class BaseControlManager;
 class HdAudioDevice;
 class HdPackBuilder;
 class Epsm;
+class MMC5; //RetroPlug: _mmc5
 struct HdPackData;
 struct HdPackBuilderOptions;
 
@@ -42,6 +43,7 @@ private:
 	unique_ptr<NesApu> _apu;
 	unique_ptr<NesMemoryManager> _memoryManager;
 	unique_ptr<BaseMapper> _mapper;
+	MMC5* _mmc5 = nullptr; //RetroPlug: _mapper when it is exactly an MMC5, which ProcessCpuClock calls directly
 	unique_ptr<NesControlManager> _controlManager;
 	unique_ptr<NesSoundMixer> _mixer;
 

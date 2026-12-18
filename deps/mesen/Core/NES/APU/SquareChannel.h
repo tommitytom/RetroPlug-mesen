@@ -112,7 +112,9 @@ public:
 		_isChannel1 = isChannel1;
 	}
 
-	void Run(uint32_t targetCycle)
+	//RetroPlug: always inlined into NesApu::Run, whose lazy catch-up runs rarely but loops here over every timer expiry
+	//since the last one; a profile counts the rare call and leaves it out of line.
+	RP_ALWAYS_INLINE void Run(uint32_t targetCycle)
 	{
 		while(_timer.Run(targetCycle)) {
 			_dutyPos = (_dutyPos - 1) & 0x07;

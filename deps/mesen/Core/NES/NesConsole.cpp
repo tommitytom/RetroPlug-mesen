@@ -24,6 +24,9 @@
 #include "NES/Mappers/VsSystem/VsControlManager.h"
 #include "NES/Mappers/NSF/NsfMapper.h"
 #include "NES/Mappers/FDS/Fds.h"
+#include "Shared/BatteryManager.h" //RetroPlug: MMC5.h needs it complete
+#include "NES/Mappers/Nintendo/MMC5.h" //RetroPlug: ProcessCpuClock's direct call
+#include <typeinfo> //RetroPlug: LoadRom's exact-type test for it
 #include "Shared/Emulator.h"
 #include "Shared/Audio/SoundMixer.h"
 #include "Shared/SaveStateManager.h"
@@ -63,7 +66,13 @@ NesConfig& NesConsole::GetNesConfig()
 
 void NesConsole::ProcessCpuClock() 
 {
-	if(_mapper->HasCpuClockHook()) {
+	//RetroPlug: MMC5's clock is a direct call, so it inlines here with or without a profile. Through the virtual, GCC's
+	//PGO inlines it only when MMC5 took at least half of the training's calls (it speculates one target, guarded),
+	//and the release training has no MMC5 cart. MMC5::EnableCpuClockHook() returns true, so its hook flag is always set
+	//and skipping the check changes nothing. Every other mapper keeps upstream's hook flag and virtual call.
+	if(_mmc5) {
+		_mmc5->MMC5::ProcessCpuClock();
+	} else if(_mapper->HasCpuClockHook()) {
 		_mapper->ProcessCpuClock();
 	}
 
@@ -130,6 +139,9 @@ void NesConsole::Reset()
 	_apu->Reset(true);
 	_cpu->Reset(true, _region);
 	_controlManager->Reset(true);
+	//RetroPlug: the CPU's reset runs a few cycles; a lazily clocked expansion chip replays them now, so their deltas
+	//reach the mixer before it is cleared, as the per-cycle chip's did.
+	_mapper->FlushExpansionAudio();
 	_mixer->Reset();
 	if(_vsSubConsole) {
 		_vsSubConsole->Reset();
@@ -162,6 +174,9 @@ LoadRomResult NesConsole::LoadRom(VirtualFile& romFile)
 		}
 
 		_mapper.swap(mapper);
+		//RetroPlug: the mapper ProcessCpuClock calls directly; the exact type, so a subclass with its own clock never
+		//takes MMC5's.
+		_mmc5 = typeid(*_mapper) == typeid(MMC5) ? static_cast<MMC5*>(_mapper.get()) : nullptr;
 		_mixer.reset(new NesSoundMixer(this));
 		_memoryManager.reset(new NesMemoryManager(this, _mapper.get()));
 		_cpu.reset(new NesCpu(this));

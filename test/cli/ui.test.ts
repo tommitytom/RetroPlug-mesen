@@ -36,6 +36,8 @@ test("the NES rows are gated on the platform, and every row edits a key of the m
     "sys-nes-spritelimit",
     "sys-nes-apu-latency",
     "sys-nes-exp-volume",
+    "sys-nes-video",
+    "sys-nes-triangle",
     "sys-nes-drive-cart",
   ]);
   expect(MESEN_ROWS.find((row) => row.id === "sys-sms-fm")!.platforms).toEqual(["sms", "gg"]);
@@ -87,4 +89,31 @@ test("the SD card rows pick a folder for the NES's emulated card, and put the sc
   // An NES system with no mesen role (a hand-edited project) has nothing for the rows to edit.
   const bare = { id: 9, platform: "nes", roles: [] } as never;
   expect(SD_CARD_MENU.build(host, bare, {} as never)).toEqual([]);
+});
+
+test("the Video and Triangle rows offer Auto first, and the role defaults both to auto", async () => {
+  const { MESEN_ROWS } = await import("pack:mesen/ui");
+  const { MESEN_ROLE } = await import("pack:mesen/app");
+  for (const id of ["sys-nes-video", "sys-nes-triangle"]) {
+    const row = MESEN_ROWS.find((r) => r.id === id);
+    expect(row !== undefined, `${id} is a row`).toBe(true);
+    expect("choices" in row! && row!.choices?.[0].value).toBe("auto");
+    expect(MESEN_ROLE.schema.parse({})[row!.key]).toBe("auto");
+  }
+});
+
+test("the NES's speed knobs are video and triangle, each a setting field taking auto and both its values", async () => {
+  const consoles = (await import("pack:mesen/consoles")).default;
+  const nes = consoles.consoles.find((d) => d.platforms.some((p) => p.id === "nes"));
+  expect(nes !== undefined).toBe(true);
+  expect(JSON.stringify(nes!.speedKnobs)).toBe(
+    JSON.stringify({ video: { exact: "exact", perf: "fast" }, triangle: { exact: "exact", perf: "hold" } }),
+  );
+  // The host stores `auto` and resolves it to one of the two before the node sees it: the node's setting field must
+  // take all three, or a resolved value (or a stored auto) would be refused.
+  for (const [field, knob] of Object.entries(nes!.speedKnobs ?? {})) {
+    const takes = nes!.settingFields?.[field];
+    expect(takes !== undefined, `${field} is a setting field`).toBe(true);
+    for (const value of ["auto", knob.exact, knob.perf]) expect(takes!(value), `${field} takes ${value}`).toBe(true);
+  }
 });

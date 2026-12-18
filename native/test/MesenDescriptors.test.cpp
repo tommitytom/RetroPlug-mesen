@@ -92,6 +92,10 @@ TEST_CASE("a Mesen node's enum knobs take the labels the TS enums spell, and its
     CHECK(labelsOf(knobSchema(nesSchema, "region")) == tsValues("REGION_VALUES"));
     CHECK(labelsOf(knobSchema(nesSchema, "s5bNoise")) == tsValues("CARTRIDGE_ACCURACY_VALUES"));
     CHECK(labelsOf(knobSchema(nesSchema, "mmc5PhaseReset")) == tsValues("CARTRIDGE_ACCURACY_VALUES"));
+    // The speed knobs take concrete values only: the role's "auto" is resolved by the host before a document reaches a
+    // node, so a document carrying it is refused (MesenNodes.test.cpp).
+    CHECK(labelsOf(knobSchema(nesSchema, "video")) == std::vector<std::string>{"exact", "fast"});
+    CHECK(labelsOf(knobSchema(nesSchema, "triangle")) == std::vector<std::string>{"exact", "hold"});
     CHECK(*knobSchema(nesSchema, "removeSpriteLimit").get("type")->to_string() == "boolean");
     CHECK(tsValues("REGION_VALUES").size() == 5);  // the reader found them
     // A range's bounds, each its own allOf branch. (The numbers a role schema clamps are read from the console package

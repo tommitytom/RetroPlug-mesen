@@ -326,6 +326,14 @@ rp::PpuState MesenNesDebugSession::getPpuState() {
     out.writeToggle     = s.WriteToggle;
     out.spriteRamAddr   = s.SpriteRamAddr;
 
+    // Fast video's frame-kind counts, from the PPU itself: {lite, full, partial} plus the lite frames a mid-frame
+    // change converted. While video runs exact every frame counts as full.
+    const std::uint32_t* frames = ppu->RpFrameCounts();
+    out.fastLite      = frames[0];
+    out.fastFull      = frames[1];
+    out.fastPartial   = frames[2];
+    out.fastConverted = ppu->RpConversions();
+
     // Reconstruct the $2000 PPUCTRL byte from the decoded flags; the nametable
     // base bits (0-1) live in the internal temp VRAM address (t bits 10-11).
     std::uint8_t control = static_cast<std::uint8_t>((s.TmpVideoRamAddr >> 10) & 0x03);

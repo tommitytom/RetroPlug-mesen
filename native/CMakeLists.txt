@@ -34,7 +34,65 @@ set(MESEN_ENABLE_WS OFF CACHE BOOL "Build Mesen's WonderSwan core")
 # a tag's (release) build, where tools/ci.sh passes -DRETROPLUG_MESEN_LTO=ON (../deps/mesen/CMakeLists.txt applies it;
 # ../AGENTS.md has the rule).
 option(RETROPLUG_MESEN_LTO "LTO the Mesen core (~10% faster, much slower links; on for releases)" OFF)
+
+# --- PGO for the core and this package's wrapper (RETROPLUG_PGO; README, PGO), GCC only, off by default. One build
+# directory, two phases, which tools/pgo-build.sh drives:
+#   gen: compile mesen and retroplug-mesen with profile counters; tools/pgo/train.ts runs the pack on the SDK's
+#        retroplug-cli, and each object's .gcda is written beside it when the CLI exits.
+#   use: recompile them with that profile. -fprofile-partial-training keeps code the training never ran (other mappers,
+#        other regions) at its normal optimisation instead of optimising it for size on a zero count.
+# The flags also go on the link line of every binary that links the two archives (the pack's module, the test binary):
+# in gen that is where libgcov comes from, and under RETROPLUG_MESEN_LTO the profile is read at compile time (it rides
+# in the bitcode) while lto1 needs the same flags at link time so the profile-driven passes run there, so the two
+# compose. Only ci.yml's linux-arm64 release leg and tools/cross-build.sh turn it on.
+set(RETROPLUG_PGO "off" CACHE STRING "PGO for the Mesen core and the pack's wrapper: off | gen | use (GCC only)")
+set_property(CACHE RETROPLUG_PGO PROPERTY STRINGS off gen use)
+string(TOLOWER "${RETROPLUG_PGO}" _rp_mesen_pgo)
+set(_rp_mesen_pgo_flags "")
+if(NOT _rp_mesen_pgo STREQUAL "off")
+    if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU" OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        message(FATAL_ERROR "RETROPLUG_PGO=${RETROPLUG_PGO} needs GCC, but this configure uses C "
+                            "'${CMAKE_C_COMPILER_ID}' and C++ '${CMAKE_CXX_COMPILER_ID}': configure with GCC, or leave "
+                            "RETROPLUG_PGO off")
+    endif()
+    if(_rp_mesen_pgo STREQUAL "gen")
+        # single: plain counters. The training session steps one core on one thread, so none is lost, and they are
+        # cheaper than atomic ones.
+        set(_rp_mesen_pgo_flags -fprofile-generate -fprofile-update=single)
+    elseif(_rp_mesen_pgo STREQUAL "use")
+        # correction: tolerate the counters' lossy sums. missing-profile: every other object on a consumer's link line
+        # has no profile, which is expected.
+        set(_rp_mesen_pgo_flags -fprofile-use -fprofile-correction -fprofile-partial-training -Wno-missing-profile)
+    else()
+        message(FATAL_ERROR "RETROPLUG_PGO must be off, gen or use (got '${RETROPLUG_PGO}')")
+    endif()
+    message(STATUS "RETROPLUG_PGO ${_rp_mesen_pgo}: ${_rp_mesen_pgo_flags}")
+endif()
+# The phase on one target: PRIVATE compile options carry the counters (gen) or the profile read (use); INTERFACE link
+# options put the same flags on every binary that links it.
+function(rp_mesen_pgo_target target)
+    if(_rp_mesen_pgo_flags)
+        target_compile_options(${target} PRIVATE ${_rp_mesen_pgo_flags})
+        target_link_options(${target} INTERFACE ${_rp_mesen_pgo_flags})
+    endif()
+endfunction()
+
+# --- The core and the wrapper are -fPIC archives with default visibility, linked into the pack's module, which exports
+# its entry and nothing else (the SDK's version script). GCC still compiles every out-of-line function in them as one
+# the loader could interpose, so it never inlines one into another function, LTO or not: on the Cortex-A53 handheld the
+# PPU's per-dot path called NesConsole::GetNesConfig and EmuSettings::GetNesConfig out of line, which the same code
+# linked statically into an executable inlines, and PGO, whose gain is mostly inlining the hot calls, made the module no
+# faster. Nothing can interpose a symbol the module does not export, so this only tells the compiler so; visibility,
+# and so typeinfo, stay as they are.
+function(rp_mesen_no_interposition target)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
+        target_compile_options(${target} PRIVATE -fno-semantic-interposition)
+    endif()
+endfunction()
+
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../deps/mesen ${CMAKE_BINARY_DIR}/deps/mesen)
+rp_mesen_pgo_target(mesen)
+rp_mesen_no_interposition(mesen)
 
 # --- retroplug-mesen: the rp_mesen_package entry and rp.mesen.nes / .gba / .sms
 # (src/system/mesen/MesenNode.cpp), over the three systems and their build functions (src/system/mesen/MesenBackend.cpp).
@@ -55,6 +113,8 @@ target_link_libraries(retroplug-mesen
             retroplug-node-sdk  # graph/node.hpp, the authoring layer SystemNode instantiates
             retroplug-n8-wire   # transport/N8ReliableLink.hpp (NesN8FifoRole), n8wire/ExpansionVolume.hpp's range
             mesen)              # deps/mesen: the emulator, and the headers MesenBlockOps and MesenBoot include
+rp_mesen_pgo_target(retroplug-mesen)
+rp_mesen_no_interposition(retroplug-mesen)
 
 # --- the pack's test binary (cmake/test-binary.cmake), built by name; sources resolve against this directory.
 
@@ -68,9 +128,9 @@ target_link_libraries(retroplug-mesen
 #
 # It also holds the cases a Mesen node or core is the subject of, built directly or through the SDK's node rig: the
 # audio ring and the block thread's allocation promise, the tap, the ingress queues, the frames each console publishes,
-# the descriptors read against this package's TS (the settings oracle), the capabilities, the re-rate and the pack's
-# licence. The GBA cases need a ROM no public repo carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIP
-# without it.
+# the descriptors read against this package's TS (the settings oracle), the capabilities, the re-rate, the speed knobs,
+# fast video and triangle hold held to the stock core by twin cores (NesTwin.hpp), and the pack's licence. The GBA
+# cases need a ROM no public repo carries (nanoloop), read from RETROPLUG_RESOURCES_DIR, and SKIP without it.
 #
 # The TS the settings oracle reads: this package's own, globbed so a new file joins the list (written only when its
 # content changed, and read at run time, so it recompiles nothing). Test files stay out: an enum declared in one is a
@@ -113,11 +173,16 @@ retroplug_add_test_binary(
              test/MesenPackLicence.test.cpp      # the staged pack carries Mesen's GPL text
              test/MesenNodes.test.cpp            # a Mesen node renders, applies its settings and params as its core does
              test/MesenRenderThreads.test.cpp    # a render on a reused or a parallel thread equals a direct run
+             test/NesSpeedKnobs.test.cpp         # the speed knobs reach the core, live; the fast-video mapper allowlist
+             test/NesTriangleHold.test.cpp       # the triangle hold: exact while it plays notes, bounded when parked
+             test/NesFastVideo.test.cpp          # fast video against the stock PPU, picture and PCM, every build
+             test/NesHeldButtons.test.cpp        # a held button survives a live change to a setting no device reads
     LIBS     retroplug-mesen                    # the consoles, their roles, and mesen's own headers
              retroplug-testing-allocator        # CountingAllocator, and LinkRomModel.hpp through it: the ROM's link rules
              retroplug-testing-node-rig         # the SDK's node rig: the descriptors read through a GraphHost
              retroplug-testing-deterministic    # every core powers on in a fixed state (two identical agree)
-    DEFS     RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
+    DEFS     RP_ROMS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms"  # NesTwin.hpp reads every BlipToaster build there
+             RP_BLIPTOASTER_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/bliptoaster.nes"
              RP_SMS_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.sms"
              RP_GG_ROM_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../test/roms/smsggdj_v0_45.gg"
              RP_SETTINGS_TS_LIST="${_rp_mesen_settings_ts_list}"  # the TS the settings oracle reads, written above

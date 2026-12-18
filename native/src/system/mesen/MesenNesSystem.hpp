@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -115,6 +116,14 @@ public:
     std::optional<std::uint32_t> getProgramCounter() const override;
     std::optional<std::uint8_t>  readCpuByte(std::uint32_t addr) const override;
     bool                         writeCpuByte(std::uint32_t addr, std::uint8_t value) override;
+    // A CPU write on the bus, side effects and all (a mapper register, an APU register, a PPU register): what the 6502
+    // does, where writeCpuByte is a debugger's side-effect-free poke. For tests: the speed-knob twins switch CHR banks
+    // and park the triangle through it.
+    bool writeCpuBus(std::uint16_t addr, std::uint8_t value);
+    // A CPU read on the bus, side effects and all (MMC5's $5204 acknowledges its IRQ), where readCpuByte is a
+    // debugger's side-effect-free peek, which cannot see a register a read changes. For tests: the fast-video twins
+    // sample $5204.
+    std::optional<std::uint8_t> readCpuBus(std::uint16_t addr);
     std::uint64_t stepInstruction() override;
 
     // Mesen debugger / profiler. Lazily created on first call (so non-debug
@@ -142,6 +151,25 @@ public:
     // The cartridge sound chip's level as a percentage (100 = unity), applied to every expansion channel
     // Mesen mixes. Live - the mixer re-reads its volume scalars each buffer.
     void setExpansionVolume(std::uint32_t percent);
+    // The speed knobs (docs/handheld-perf-design.md section 3.1), concrete values only: the host resolved the role's
+    // `auto` before the document reached the node. Live and value-guarded; NesVideo / NesTriangle ordinals.
+    void setVideo(std::uint32_t mode);
+    void setTriangle(std::uint32_t mode);
+    // Whether the triangle channel is told to hold its output (triangle Hold). For tests / introspection.
+    bool triangleHoldActive() const;
+    // Whether the PPU plans its frames fast from its next frame on: video Fast, the loaded mapper on the allowlist, and
+    // a PPU that runs it (the default one: not an HD pack's, which records per-pixel tile data a lite frame would not
+    // produce, nor the NSF player's) with the Mesen debugger detached. For tests / introspection.
+    bool fastVideoActive() const;
+    // The iNES mappers fast video may run on: those whose IRQ, if they have one, is not derived from PPU fetches
+    // (NROM 0, UxROM 2, CNROM 3, AxROM 7, N163 19, VRC6 24/26, UNROM-512 30, FME-7 69, VRC7 85), and MMC5 (5), whose
+    // fetch-derived scanline IRQ the PPU keeps on its dot through BaseMapper::SetPpuLiteBusy. Not the MMC3 family,
+    // which counts A12.
+    static bool fastVideoMapperAllowed(std::uint16_t mapperId);
+    // Fast video's frames since power-on: {lite, full, partial, lite frames a mid-frame change turned partial}, and the
+    // kind of the frame in progress (0 lite, 1 full, 2 partial). For tests / introspection.
+    std::array<std::uint32_t, 4> videoFrameCounts() const;
+    std::uint8_t                 videoFrameKind() const;
     // Arm/disarm the per-channel tap AFTER construct, so a plugin routing change (Engine::syncTap)
     // can reach the split modes without rebuilding the core the way setRegion does — a routing flip must
     // not reset a playing game. Same modes as MesenNesConfig::channelExportMode (0 = off/Mix, 1 = pins,
@@ -202,6 +230,9 @@ private:
     // Restore a savestate seed over the battery seedSramAndState() already put into the core.
     bool loadStateBytes(const std::vector<std::uint8_t>& bytes) override;
 
+    // Push the speed knobs onto Mesen's NesConfig, where the PPU and the triangle read them.
+    void applySpeedKnobs();
+
     // The mix path's drain scratch and the tap's per-stream drains, sized at activation (SystemBase::blockFrames):
     // a block's audio path must not allocate (docs/modular-graph-phase-c4-design.md section 4).
     void          sizePerBlockBuffers(std::uint32_t frames);
@@ -223,6 +254,8 @@ private:
     std::unique_ptr<MesenNesDebugSession> debugSession_;
     FrameBufferTriple                 frames_{kPixelWidth, kPixelHeight};
     bool                              activated_      = false;
+    std::uint16_t                     mapperId_ = 0;               // the loaded cart's iNES mapper, read at activation
+    bool                              fastVideoMapperOk_ = false;  // fastVideoMapperAllowed(mapperId_)
     double                            sampleRate_     = 44100.0;
     ExpSmoother                       gainSmoother_;
     std::vector<float>                stereoAccum_;   // 2 * one block of the largest block size
@@ -254,4 +287,9 @@ private:
     struct PendingNesButton { std::uint8_t button; bool down; };
     rp::FixedQueue<PendingNesButton>  pendingButtons_{rp::kPressInput};
     std::uint64_t                     pressesAccepted_ = 0;
+    // A writable view of PPU memory was handed out through getMemory (a test or a debug tool, on any thread): a write
+    // through it bypasses the PPU's own change tracking, so prepareForBlock hands it to fast video on the block thread.
+    // Every caller takes the view for the write it makes (SystemCapabilities' writeMemory), so the write lands before
+    // the next block.
+    std::atomic<bool>                 pictureTouched_{false};
 };

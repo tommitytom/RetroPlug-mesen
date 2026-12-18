@@ -21,8 +21,28 @@ A case that needs a ROM no public repo may carry (nanoloop, risa builds) reads i
 with `-- --resources <dir>` (`test/cli/resources.ts`) and skips without it.
 
 `retroplug-mesen-test`'s GBA cases read nanoloop from `RETROPLUG_RESOURCES_DIR` (`roms/nanoloop287d.gba` under it) and
-`SKIP` without it: they are the only Catch2 skips in that binary, so a run without the variable reports 8 skipped.
+`SKIP` without it: they are the only Catch2 skips in that binary, so a run without the variable reports 9 skipped.
 A run with it (a by-hand run, `RETROPLUG_RESOURCES_DIR=<dir> build/bin/retroplug-mesen-test`) passes them.
+
+## Settings
+
+The `mesen` role's two NES speed knobs trade exactness for headroom on a slow device (the Anbernic handheld, a
+Raspberry Pi). Each is `auto` by default, and `auto` is what a project saves: RetroPlug resolves it per host, to the
+cheaper value under `retroplug-sdl --perf-defaults` (the handheld's launcher) and to the exact one on every other host
+and in every offline render, so a project moved between machines leaves the choice to the host. An explicit value
+wins everywhere. Both are live, and the System menu shows them as `Video` and `Triangle`.
+
+- **`video`** (`auto` / `exact` / `fast`): `fast` redraws only what changed since the last drawn frame. A frame where
+  nothing changed runs the PPU event-only (the fetch pattern and timing the mapper sees are kept), and a frame where
+  only some tile rows or sprite lines changed draws those. A game that polls sprite-0 hit or sprite overflow can
+  misbehave. A cart on a mapper outside the allowlist (NROM, UxROM, CNROM, MMC5, AxROM, N163, VRC6, UNROM-512,
+  FME-7 / Sunsoft 5B, VRC7) runs exact whatever the knob says: the MMC3 family, whose IRQ counts the PPU's fetches,
+  among them. A change landing mid-frame on a line fast video was not drawing leaves that line (on MMC5, at most the
+  next too) showing the last picture for that one frame. Fast video is off while Mesen's debugger is attached.
+- **`triangle`** (`auto` / `exact` / `hold`): `hold` parks an ultrasonic triangle (timer period 0 or 1, where a
+  tracker parks it to silence it) at its midpoint instead of stepping it every CPU cycle: cheaper, with one soft
+  click when it parks or unparks (measured at -64 dB). A triangle playing notes (period 2 or more) is sample-exact
+  either way.
 
 ## The CLI tests
 
@@ -70,7 +90,8 @@ process to prove it does not depend on the cases before it). The `gba` group nee
 
 A release is `.github/workflows/ci.yml` on a `v<version>` tag: bump `version` in `pack.json` and `package.json`, merge
 to `main`, tag `v<version>` on `main` and push the tag. Every leg checks the tag against `pack.json`, builds with LTO
-and the macOS leg must sign; the `release` job then publishes `mesen-<version>-<platform>.rppack` for the four
+and the macOS leg must sign; the linux-arm64 leg is profiled (see PGO) and held to muOS's glibc 2.38
+(`tools/check-glibc-floor.sh`); the `release` job then publishes `mesen-<version>-<platform>.rppack` for the four
 platforms, with the licence, RetroPlug API level, SDK commit and SHA-256s in the notes. A manual run of `ci.yml` with
 `dry_run` does all of it but the release, and uploads the renamed files as the `mesen-release-dry-run` artifact.
 
@@ -90,20 +111,70 @@ Against RetroPlug's pack SDK, the only way it builds (RetroPlug's tree builds no
 
 - `tools/fetch-sdk.sh .retroplug-sdk` fetches the SDK `sdk.json` pins (a RetroPlug CI run's artifact; needs `gh`,
   signed in, and Node; to use a local RetroPlug build's SDK, set `RETROPLUG_SDK_ARCHIVE=<file>`), then
-  `tools/ci.sh .retroplug-sdk build` typechecks `ts/` and `examples/` against the SDK's contract declarations (`types/`,
-  with the TypeScript the SDK installed), builds the pack at `build/packs/mesen/<version>/` with its `.rppack`, and runs
-  `retroplug-mesen-test` and the CLI tests in `test/cli` on the SDK's `retroplug-cli`. It needs CMake 3.27+, Ninja and a
-  C++20 compiler (on Windows, in the MSVC environment, with Git Bash). The local archive is a RetroPlug build's
-  `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target). On macOS, CI signs and notarizes the module
-  (`tools/sign-pack.sh`) when the repo holds the six `MACOS_*` secrets; without them it builds an unsigned pack and says
-  so in a notice.
+  `tools/ci.sh .retroplug-sdk build` typechecks `ts/`, `examples/` and `tools/pgo` against the SDK's contract
+  declarations (`types/`, with the TypeScript the SDK installed), builds the pack at `build/packs/mesen/<version>/` with
+  its `.rppack`, and runs `retroplug-mesen-test` and the CLI tests in `test/cli` on the SDK's `retroplug-cli`. It needs
+  CMake 3.27+, Ninja and a C++20 compiler (on Windows, in the MSVC environment, with Git Bash). The local archive is a
+  RetroPlug build's `build/sdk/retroplug-sdk-<platform>.tar.gz` (its `retroplug-sdk` target). On macOS, CI signs and
+  notarizes the module (`tools/sign-pack.sh`) when the repo holds the six `MACOS_*` secrets; without them it builds an
+  unsigned pack and says so in a notice.
 - `package.json` names the `@retroplug/*` contracts the pack imports in `retroplug.requires` (`devRequires` for the
   tests); no package manager runs over them: the SDK's declarations stand in. After the fetch, `npm run typecheck`
-  checks `ts/` and `examples/` against them with the SDK's TypeScript (`tsconfig.json` extends
+  checks `ts/`, `examples/` and `tools/pgo` against them with the SDK's TypeScript (`tsconfig.json` extends
   `.retroplug-sdk/types/tsconfig.json`), as `tools/ci.sh` does, and an editor reads the same config.
 - `tools/build-all-consoles.sh <sdk dir>` is the per-console compile-out proof: every console ON (Release, the pack's
   module must hold all four), and with `--off` every console OFF at -O0 (the archive must reference nothing it does not
   define). CI's linux-x64 leg runs `--off`; an upstream merge runs both (`AGENTS.md`).
+
+## PGO
+
+`RETROPLUG_PGO` (`off`, the default, `gen` or `use`; `native/CMakeLists.txt`, GCC only) profiles the Mesen core and
+the pack's wrapper. `tools/pgo-build.sh <sdk dir> <build dir> [--roms <dir>]` runs every phase in one build
+directory: a plain build timed, a `gen` build trained, a `use` build, and the `use` build timed again. The training is
+`tools/pgo/train.ts`, a session on the SDK's `retroplug-cli` with the built pack as its one pack: the six BlipToaster
+builds (`test/roms`) driven by MIDI under the handheld's knob set (`video: fast`, `triangle: hold`, twice the
+weight) and the exact one, smsggdj on the Master System and the Game Gear playing a song, and every `.nes`, `.sms` and
+`.gg` under `--roms` (local ROMs). A ROM there with its battery beside it (the same name with `.sav`, else `.srm`)
+boots from that battery, is played with START, edited while it plays (cursor moves and A+Up) and edited with nothing
+playing, and fails the run if START leaves it silent; one without a battery plays from power-on with no input. A
+tracker the handheld runs belongs there with a song in its save, or the profile never sees its playback. The script
+proves the switch (no profile counter left in the `use` module, and a hot object that recompiles differently with its
+profile than without, under a fixed `-frandom-seed` so LTO's section names agree, the two profile-less compiles first
+matching), then prints a
+before/after speed table per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any
+scenario whose PCM moved: a profile changes speed only.
+
+Only `ci.yml`'s linux-arm64 leg is profiled, on a tag or a dry run: it runs `tools/pgo-build.sh .retroplug-sdk build-ci`
+and then `tools/ci.sh`, which tests and packs that `use` build. linux-x64 holds the exact-byte parity goldens and stays
+unprofiled, as do macOS (Clang) and Windows (MSVC).
+
+## The local cross path
+
+The device dev loop builds the handheld's pack here, on an x86_64 Linux host, instead of waiting for CI:
+`tools/cross-build.sh <linux-arm64 sdk dir> <build dir>` builds against a linux-arm64 SDK
+(`tools/fetch-sdk.sh <dir> linux-arm64`, or `RETROPLUG_SDK_ARCHIVE` naming a RetroPlug cross build's archive) with
+`cmake/toolchains/aarch64-cortex-a53.cmake` (Ubuntu's `g++-13-aarch64-linux-gnu` and `libc6-dev-arm64-cross`,
+`-mcpu=cortex-a53`) and LTO on, and fails if the module needs a glibc above muOS's 2.38
+(`tools/check-glibc-floor.sh`, which CI's linux-arm64 leg runs too). The pack is
+`<build dir>/packs/mesen/<version>/`.
+
+`tools/cross-build.sh ... --pgo [--roms <dir>]` runs `tools/pgo-build.sh`'s phases with the cross toolchain and LTO,
+training the `gen` build on the SDK's aarch64 `retroplug-cli` under `qemu-aarch64-static` (`qemu-user-static`).
+Emulated time is not the device's, so it skips the timed phases and holds the `use` build's PCM to the `gen` build's;
+the device measures the speed. The CLI needs its shared libraries as arm64 builds (`readelf -d <sdk>/bin/retroplug-cli`
+lists them): `QEMU_LD_PREFIX` names a root folder that holds them, assembled without adding arm64 to dpkg. On Ubuntu
+24.04 the cross packages above already hold glibc, its loader, `libstdc++` and `libgcc_s` in
+`/usr/aarch64-linux-gnu/lib`; the other two are the arm64 builds of `libffi8` and `libasound2t64`, at the versions
+`apt-cache policy libffi8 libasound2t64` names. In a new empty folder, fetch both from the ports mirror and unpack
+them into the root, then link the root's `lib` to the cross libc (last, so the unpacking writes nothing into it):
+```
+curl -fO http://ports.ubuntu.com/ubuntu-ports/pool/main/libf/libffi/libffi8_<version>_arm64.deb
+curl -fO http://ports.ubuntu.com/ubuntu-ports/pool/main/a/alsa-lib/libasound2t64_<version>_arm64.deb
+for d in *.deb; do dpkg-deb -x "$d" <root>; done
+ln -s /usr/aarch64-linux-gnu/lib <root>/lib
+```
+`QEMU_LD_PREFIX=<root> qemu-aarch64-static <sdk>/bin/retroplug-cli --help` proves the root (it prints the CLI's
+usage). `binfmt_misc` is not needed: the scripts name `qemu-aarch64-static` themselves.
 
 ## Known gaps
 

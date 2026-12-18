@@ -70,6 +70,10 @@ public:
 
 	void AddExpansionAudioDelta(AudioChannel channel, int16_t delta);
 	void SetApuStatus(bool enabled);
+	// RetroPlug: stamp an expansion-audio delta at an earlier cycle of the current APU frame (a lazily clocked chip
+	// replaying), and the frame-relative cycle the next CPU cycle will be stamped at.
+	void AddExpansionAudioDeltaAt(AudioChannel channel, uint32_t time, int16_t delta);
+	uint32_t GetCurrentCycle() { return _currentCycle; }
 	bool IsApuEnabled();
 	static ConsoleRegion GetApuRegion(NesConsole* console);
 	uint16_t GetDmcReadAddress();

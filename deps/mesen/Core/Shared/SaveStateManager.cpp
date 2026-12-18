@@ -122,7 +122,10 @@ void SaveStateManager::SaveVideoData(ostream& stream)
 
 	unsigned long compressedSize = compressBound(frame.FrameBufferSize);
 	vector<uint8_t> compressedData(compressedSize, 0);
-	compress2(compressedData.data(), &compressedSize, (const unsigned char*)frame.FrameBuffer, frame.FrameBufferSize, MZ_DEFAULT_LEVEL);
+	//RetroPlug: fastest level. A state is captured on the audio thread every half second (the snapshot the
+	//UI saves from), and this screenshot is the one part of it that is not a plain copy: default-level zlib
+	//on the 122 KB PPU buffer was a multi-millisecond stall on a Cortex-A53. Every level decodes the same way.
+	compress2(compressedData.data(), &compressedSize, (const unsigned char*)frame.FrameBuffer, frame.FrameBufferSize, MZ_BEST_SPEED);
 
 	WriteValue(stream, (uint32_t)compressedSize);
 	stream.write((char*)compressedData.data(), (uint32_t)compressedSize);

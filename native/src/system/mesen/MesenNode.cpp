@@ -126,6 +126,9 @@ struct NesSettings {
     std::optional<ApuLatencyMs>                    apuLatencyMs;
     std::optional<knobs::Label<CartridgeAccuracy>> s5bNoise;
     std::optional<knobs::Label<CartridgeAccuracy>> mmc5PhaseReset;
+    // The speed knobs: concrete values, the role's `auto` resolved by the host.
+    std::optional<knobs::Label<NesVideo>>          video;
+    std::optional<knobs::Label<NesTriangle>>       triangle;
     // The construct-time fields: the core reads them as it boots and has no setter for one, so a change is a rebuild.
     std::optional<std::string>                     sdRoot;
     std::optional<knobs::Label<FifoProfile>>       fifo;
@@ -170,8 +173,12 @@ struct NesSettings {
         std::optional<ApuLatencyMs>                    apuLatencyMs;
         std::optional<knobs::Label<CartridgeAccuracy>> s5bNoise;
         std::optional<knobs::Label<CartridgeAccuracy>> mmc5PhaseReset;
+        std::optional<knobs::Label<NesVideo>>          video;
+        std::optional<knobs::Label<NesTriangle>>       triangle;
     };
-    Applied liveKnobs() const { return {region, removeSpriteLimit, apuLatencyMs, s5bNoise, mmc5PhaseReset}; }
+    Applied liveKnobs() const {
+        return {region, removeSpriteLimit, apuLatencyMs, s5bNoise, mmc5PhaseReset, video, triangle};
+    }
 };
 
 struct SmsSettings {
@@ -245,10 +252,10 @@ struct Nes : SystemNode<Nes, MesenNesSystem, NesSettings> {
         return 2 * streams;
     }
 
-    // The config the core is built with: the construct-time fields, the region, the sprite limit, the
-    // APU latency and the cartridge-accuracy pair, each as the settings carry it. The expansion volume is not here: it
-    // is a param, given at the node's first block before the core steps, so the core boots at its own default and never
-    // plays a frame at it.
+    // The config the core is built with: the construct-time fields, the region, the sprite limit, the APU latency, the
+    // cartridge-accuracy pair and the two speed knobs, each as the settings carry it. The expansion volume is not here:
+    // it is a param, given at the node's first block before the core steps, so the core boots at its own default and
+    // never plays a frame at it.
     static MesenNesConfig config(const Settings& s) {
         MesenNesConfig c;
         if (s.region) c.region = static_cast<std::uint32_t>(knobs::valueOf<NesRegion>(*s.region));
@@ -257,6 +264,8 @@ struct Nes : SystemNode<Nes, MesenNesSystem, NesSettings> {
         if (s.s5bNoise) c.s5bNoise = static_cast<std::uint32_t>(knobs::valueOf<CartridgeAccuracy>(*s.s5bNoise));
         if (s.mmc5PhaseReset)
             c.mmc5PhaseReset = static_cast<std::uint32_t>(knobs::valueOf<CartridgeAccuracy>(*s.mmc5PhaseReset));
+        if (s.video) c.video = static_cast<std::uint32_t>(knobs::valueOf<NesVideo>(*s.video));
+        if (s.triangle) c.triangle = static_cast<std::uint32_t>(knobs::valueOf<NesTriangle>(*s.triangle));
         if (s.sdRoot) c.sdRoot = *s.sdRoot;
         if (s.fifo) c.fifo = static_cast<std::uint32_t>(knobs::valueOf<FifoProfile>(*s.fifo));
         if (s.fifoDepth) c.fifoDepth = static_cast<std::uint32_t>(s.fifoDepth->value());
@@ -280,6 +289,10 @@ struct Nes : SystemNode<Nes, MesenNesSystem, NesSettings> {
             core->setS5bNoise(static_cast<std::uint32_t>(knobs::valueOf<CartridgeAccuracy>(*to.s5bNoise)));
         if (knobs::moved(to.mmc5PhaseReset, from.mmc5PhaseReset))
             core->setMmc5PhaseReset(static_cast<std::uint32_t>(knobs::valueOf<CartridgeAccuracy>(*to.mmc5PhaseReset)));
+        if (knobs::moved(to.video, from.video))
+            core->setVideo(static_cast<std::uint32_t>(knobs::valueOf<NesVideo>(*to.video)));
+        if (knobs::moved(to.triangle, from.triangle))
+            core->setTriangle(static_cast<std::uint32_t>(knobs::valueOf<NesTriangle>(*to.triangle)));
     }
 
     // The gain, then the expansion volume, which the core's mixer re-reads each buffer: whole percent, as the core

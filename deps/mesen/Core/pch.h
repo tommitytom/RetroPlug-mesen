@@ -52,6 +52,18 @@
 	#define __noinline
 #endif
 
+//RetroPlug: always inlined, whatever a profile says, for a function whose body every caller's file sees. Without
+//HAVE_LTO (which no build here defines) __forceinline is a plain inline hint, and PGO then inlines a call only when the
+//training ran it often: a per-cycle call whose cart the training lacks, or a hot loop its caller enters rarely, stays
+//a call.
+#if defined(_MSC_VER)
+	#define RP_ALWAYS_INLINE __forceinline
+#elif defined(__clang__) || defined(__GNUC__)
+	#define RP_ALWAYS_INLINE __attribute__((always_inline)) inline
+#else
+	#define RP_ALWAYS_INLINE inline
+#endif
+
 using std::vector;
 using std::unordered_map;
 using std::unordered_set;

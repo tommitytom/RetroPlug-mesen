@@ -202,6 +202,8 @@ export const OWN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "apuLatencyMs",
     "s5bNoise",
     "mmc5PhaseReset",
+    "video",
+    "triangle",
     "expansionVolume",
     "sdRoot",
     "fifo",

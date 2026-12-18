@@ -292,7 +292,13 @@ void DeltaModulationChannel::ProcessClock()
 bool DeltaModulationChannel::NeedToRun()
 {
 	if(_needToRun) {
-		ProcessClock();
+		//RetroPlug: while a sample plays this runs every CPU cycle, and with no delay counting down ProcessClock only
+		//recomputes the flag, so that case does it here rather than through a call a profile may leave out of line.
+		if(_disableDelay || _transferStartDelay) {
+			ProcessClock();
+		} else {
+			_needToRun = _bytesRemaining != 0;
+		}
 	}
 	return _needToRun;
 }

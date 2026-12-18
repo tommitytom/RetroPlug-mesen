@@ -1,7 +1,8 @@
 // Mesen's UI contribution (docs/modular-graph-phase-f4b-design.md sections 4.2 and 4.3): the core-role knobs the
 // System submenu offers for a Mesen console, as declarative rows. Mesen's one role holds every platform's settings, so
 // a row's gate is the PLATFORM (`platforms`), not the core: region, the sprite limit, the APU flush window, the
-// expansion chip's volume and driving a real cart are NES knobs, FM audio is the SMS/GG one, and a GBA has none yet.
+// expansion chip's volume, the two speed knobs and driving a real cart are NES knobs, FM audio is the SMS/GG one, and
+// a GBA has none yet.
 //
 // Two numeric knobs are RANGES with a handful of steps: the role schema accepts any value inside its bound, so a
 // project written elsewhere still shows the nearest step rather than a blank. `driveRealCart` is the descriptor's own
@@ -15,7 +16,7 @@ import { shortenMiddle } from "@retroplug/core/path";
 import { findRole } from "@retroplug/core/systemRoles";
 import { defineUi, type MenuBuilder, type RoleRow, type UiHost } from "@retroplug/ui/contribution";
 import { action, browseThen, type MenuItem } from "@retroplug/ui/menu";
-import { REGION_VALUES } from "../enums";
+import { REGION_VALUES, TRIANGLE_VALUES, VIDEO_VALUES } from "../enums";
 
 /** Console region (ConsoleRegion 0..4), the "mesen" role's region knob. */
 const REGION_NAMES = ["Auto", "NTSC", "PAL", "Dendy", "NTSC-J"];
@@ -27,6 +28,9 @@ const APU_LATENCY_NAMES = ["0.5 ms", "1.0 ms", "1.4 ms", "3.0 ms", "5.0 ms"];
  *  chip hears nothing from it. A connected Everdrive N8 Pro gets the same value as its node's param. */
 const EXP_VOLUMES = [0, 25, 50, 75, 100, 125, 150, 200];
 const EXP_VOLUME_NAMES = EXP_VOLUMES.map((v) => (v === 0 ? "Off" : v === 100 ? "100% (unity)" : `${v}%`));
+/** The speed knobs' choices: Auto is the host's pick, and what a project saves. */
+const VIDEO_NAMES = ["Auto", "Exact", "Fast"];
+const TRIANGLE_NAMES = ["Auto", "Exact", "Hold"];
 
 export const MESEN_ROWS: readonly RoleRow[] = [
   {
@@ -60,6 +64,22 @@ export const MESEN_ROWS: readonly RoleRow[] = [
     key: "expansionVolume",
     platforms: ["nes"],
     range: { steps: EXP_VOLUMES, labels: EXP_VOLUME_NAMES },
+  },
+  {
+    id: "sys-nes-video",
+    label: "Video",
+    role: "mesen",
+    key: "video",
+    platforms: ["nes"],
+    choices: VIDEO_VALUES.map((value, i) => ({ value, label: VIDEO_NAMES[i] })),
+  },
+  {
+    id: "sys-nes-triangle",
+    label: "Triangle",
+    role: "mesen",
+    key: "triangle",
+    platforms: ["nes"],
+    choices: TRIANGLE_VALUES.map((value, i) => ({ value, label: TRIANGLE_NAMES[i] })),
   },
   {
     id: "sys-nes-drive-cart",

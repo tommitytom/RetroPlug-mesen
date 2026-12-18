@@ -68,6 +68,27 @@ public:
 		return _currentOutput;
 	}
 
+	//RetroPlug: lazy MMC5: cycles until RunChannel's next expiry, and a bulk countdown that stops short of it.
+	uint16_t CyclesToExpiry() { return _timer.GetTimer(); }
+	void SkipCycles(uint16_t n) { _timer.SetTimer(_timer.GetTimer() - n); }
+
+	//A channel whose level is 0 and stays 0 (volume 0) still walks its duty sequencer on every expiry, but no expiry
+	//can change its output, so n cycles of it are computed rather than stepped.
+	bool IsSilent() { return _currentOutput == 0 && _envelope.GetVolume() == 0; }
+	void AdvanceSilent(uint32_t n)
+	{
+		const uint32_t timer = _timer.GetTimer();
+		const uint32_t period = _timer.GetPeriod();
+		if(n <= timer) {
+			_timer.SetTimer((uint16_t)(timer - n));
+			return;
+		}
+		const uint32_t m = n - (timer + 1);  //cycles left after the first expiry
+		const uint32_t expiries = 1 + m / (period + 1);
+		_dutyPos = (_dutyPos - expiries) & 0x07;
+		_timer.SetTimer((uint16_t)(period - m % (period + 1)));
+	}
+
 	void RunChannel()
 	{
 		if(_timer.GetTimer() == 0) {
@@ -93,17 +114,41 @@ private:
 	bool _pcmIrqEnabled = false;
 	uint8_t _pcmOutput = 0;
 
+	//RetroPlug: lazy MMC5: the first APU cycle of the current frame not yet replayed.
+	uint32_t _nextStamp = 0;
+
 protected:
 	void Serialize(Serializer& s) override
 	{
+		//RetroPlug: the chip catches up first, saving or loading: a saved state holds the chip as of now, and on a
+		//load the old chip's pending cycles still happened (the per-cycle chip had already sent their deltas). After
+		//a load the console has already restored the APU (NesConsole::Serialize restores it before the mapper), so
+		//the replay point re-anchors to the APU's cycle: nothing before it is pending for the loaded chip.
+		Flush();
 		BaseExpansionAudio::Serialize(s);
 
 		SV(_square1);
 		SV(_square2);
 		SV(_audioCounter); SV(_lastOutput); SV(_pcmReadMode); SV(_pcmIrqEnabled); SV(_pcmOutput);
+
+		if(!s.IsSaving()) { //RetroPlug: lazy MMC5, a load re-anchors the replay point
+			_nextStamp = _console->GetApu()->GetCurrentCycle();
+		}
 	}
 
+	//RetroPlug: lazy MMC5. The per-cycle path the base class's Clock() drives; the mapper no longer calls it (see
+	//Flush), but the base class requires it, and it is the same body at the cycle the APU is on.
 	void ClockAudio() override
+	{
+		//A caller that still clocks per cycle (the NSF mapper) keeps the replay point in step, so a register access's
+		//Flush finds nothing pending rather than running these cycles a second time.
+		const uint32_t cycle = _console->GetApu()->GetCurrentCycle();
+		ClockOne(cycle);
+		_nextStamp = cycle + 1;
+	}
+
+	//One CPU cycle of the chip, its output change stamped at `stamp`: the original ClockAudio body.
+	void ClockOne(uint32_t stamp) //RetroPlug: lazy MMC5
 	{
 		_audioCounter--;
 		_square1.RunChannel();
@@ -121,7 +166,8 @@ protected:
 		//"The polarity of all MMC5 channels is reversed compared to the APU."
 		int16_t summedOutput = -(_square1.GetOutput() + _square2.GetOutput() + _pcmOutput);
 		if(summedOutput != _lastOutput) {
-			_console->GetApu()->AddExpansionAudioDelta(AudioChannel::MMC5, summedOutput - _lastOutput);
+			//RetroPlug: lazy MMC5, stamped at its own cycle
+			_console->GetApu()->AddExpansionAudioDeltaAt(AudioChannel::MMC5, stamp, summedOutput - _lastOutput);
 			_lastOutput = summedOutput;
 		}
 
@@ -139,8 +185,52 @@ public:
 		_pcmOutput = 0;
 	}
 
+	//RetroPlug: lazy MMC5: the APU just zeroed its frame-relative counter; stamps start over at 0.
+	void OnApuFrameEnd() { _nextStamp = 0; }
+
+	//Replay the cycles since _nextStamp, up to the APU's current cycle. The chip runs on exactly the cycles the APU
+	//counts (both are clocked only while the APU is enabled, and the mapper is clocked first each cycle), so the
+	//APU's counter IS the pending count. Between events (a timer expiry on either pulse, the 240 Hz tick) a cycle
+	//changes nothing but three countdowns, so those stretches are skipped in one step; every other cycle runs
+	//ClockOne, stamped at the cycle it belongs to.
+	void Flush()
+	{
+		const uint32_t now = _console->GetApu()->GetCurrentCycle();
+		if(now <= _nextStamp) {
+			_nextStamp = now;  //nothing pending
+			return;
+		}
+		uint32_t k = now - _nextStamp;
+		uint32_t t = _nextStamp;
+		_nextStamp = now;
+
+		//The first cycle always runs exactly: it is where a register write's output change and the length
+		//counter's deferred reload land.
+		ClockOne(t++);
+		k--;
+		while(k > 0) {
+			const bool silent1 = _square1.IsSilent();
+			const bool silent2 = _square2.IsSilent();
+			uint32_t n = k;
+			if(!silent1) n = std::min<uint32_t>(n, _square1.CyclesToExpiry());
+			if(!silent2) n = std::min<uint32_t>(n, _square2.CyclesToExpiry());
+			n = std::min<uint32_t>(n, _audioCounter > 1 ? (uint32_t)(_audioCounter - 1) : 0);
+			if(n > 0) {
+				if(silent1) _square1.AdvanceSilent(n); else _square1.SkipCycles((uint16_t)n);
+				if(silent2) _square2.AdvanceSilent(n); else _square2.SkipCycles((uint16_t)n);
+				_audioCounter -= (int16_t)n;
+				t += n;
+				k -= n;
+			} else {
+				ClockOne(t++);
+				k--;
+			}
+		}
+	}
+
 	uint8_t ReadRegister(uint16_t addr)
 	{
+		Flush(); //RetroPlug: lazy MMC5, the chip catches up before it is observed
 		switch(addr) {
 			case 0x5010:
 				//TODO: PCM IRQ
@@ -158,6 +248,7 @@ public:
 
 	void WriteRegister(uint16_t addr, uint8_t value)
 	{
+		Flush(); //RetroPlug: lazy MMC5, the chip catches up before it is observed
 		switch(addr) {
 			case 0x5000: case 0x5001: case 0x5002: case 0x5003:
 				_square1.WriteRam(addr, value);
@@ -195,6 +286,7 @@ public:
 	//that level scaled to 0-15 in Volume; it is Enabled while write mode is selected ($5010 bit 0 clear).
 	NesExpansionAudioState GetState()
 	{
+		Flush(); //RetroPlug: lazy MMC5, the chip catches up before it is observed
 		NesExpansionAudioState state;
 		state.chip = "mmc5";
 		for(Mmc5Square* sq : { &_square1, &_square2 }) {
@@ -218,6 +310,7 @@ public:
 
 	void GetMapperStateEntries(vector<MapperStateEntry>& entries)
 	{
+		Flush(); //RetroPlug: lazy MMC5, the chip catches up before it is observed
 		ApuSquareState sq1 = _square1.GetState();
 		ApuSquareState sq2 = _square2.GetState();
 

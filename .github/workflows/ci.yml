@@ -4,9 +4,10 @@
 # read-only token for tommitytom/RetroPlug) if one is set.
 #
 # A release is this workflow on a v<version> tag: every leg checks the tag against pack.json's version, builds with LTO
-# and the macOS leg must sign; the final release job renames the four packs mesen-<version>-<platform>.rppack and makes
-# the GitHub release. A workflow_dispatch with dry_run builds and checks the same way and uploads the renamed set as the
-# mesen-release-dry-run artifact instead, creating no release.
+# and the macOS leg must sign; the linux-arm64 leg is trained and built with PGO (tools/pgo-build.sh); the final release
+# job renames the four packs mesen-<version>-<platform>.rppack and makes the GitHub release. A workflow_dispatch with
+# dry_run builds and checks the same way and uploads the renamed set as the mesen-release-dry-run artifact instead,
+# creating no release. The linux-arm64 leg also holds its module to muOS's glibc 2.38 (tools/check-glibc-floor.sh).
 #
 # The macOS leg signs and notarizes the module when the repository holds the six MACOS_* secrets (the names RetroPlug's
 # release.yml uses), through tools/sign-pack.sh; without them it builds an unsigned pack and says so.
@@ -94,6 +95,17 @@ jobs:
         shell: bash
         run: tools/fetch-sdk.sh .retroplug-sdk ${{ matrix.platform }}
 
+      # The handheld and Raspberry Pi target is the one profiled leg (README, PGO): on a tag or a dry run this runner
+      # trains the pack with tools/pgo-build.sh, which leaves build-ci configured for the profile, so the next build
+      # step's tools/ci.sh tests and packs the profiled build. It fails the release if the profile moved any
+      # scenario's PCM or slowed one by more than 3%, so each timed pass is a long 6 s window, well above the noise
+      # of a shared runner.
+      - name: Profile the pack (linux-arm64 release)
+        if: matrix.platform == 'linux-arm64' && (startsWith(github.ref, 'refs/tags/v') || inputs.dry_run)
+        env:
+          RP_PGO_MS: "6000"
+        run: tools/pgo-build.sh .retroplug-sdk build-ci
+
       - name: Set up the signing keychain (macOS)
         if: env.HAS_SIGNING == 'true' && runner.os == 'macOS'
         env:
@@ -132,6 +144,12 @@ jobs:
       - name: Compile-out proof (consoles OFF, -O0)
         if: matrix.platform == 'linux-x64'
         run: tools/build-all-consoles.sh .retroplug-sdk --off build-all-off
+
+      # muOS ships glibc 2.38: a module that needs a newer symbol would not load on the handheld.
+      - name: Hold the module to muOS's glibc (linux-arm64)
+        if: matrix.platform == 'linux-arm64'
+        shell: bash
+        run: tools/check-glibc-floor.sh "build-ci/packs/mesen/$(node -p 'require("./pack.json").version')"
 
       - name: Build and test (in the MSVC environment)
         if: runner.os == 'Windows'
@@ -194,6 +212,7 @@ jobs:
             echo "- Licence: GPL-3.0-only"
             echo "- RetroPlug API level: $api"
             echo "- Built against the RetroPlug SDK at commit \`$sdk\`"
+            echo "- Profile-guided (PGO): linux-arm64 only; linux-x64, macOS and Windows are not profiled"
             echo
             echo "SHA-256:"
             echo

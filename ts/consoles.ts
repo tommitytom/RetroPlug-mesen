@@ -9,6 +9,8 @@ import {
   FIFO_PROFILE_VALUES,
   N8_LINK_VALUES,
   REGION_VALUES,
+  TRIANGLE_VALUES,
+  VIDEO_VALUES,
 } from "./enums";
 import {
   flag,
@@ -97,6 +99,8 @@ export const NES: ConsoleDescriptor = {
     apuLatencyMs: within(0.25, 6),
     s5bNoise: label(CARTRIDGE_ACCURACY_VALUES),
     mmc5PhaseReset: label(CARTRIDGE_ACCURACY_VALUES),
+    video: label(VIDEO_VALUES),
+    triangle: label(TRIANGLE_VALUES),
   },
   // The fields the node reads once, when it builds its core at activation, so a change to one is a rebuild under a new
   // system id rather than a document.
@@ -110,6 +114,9 @@ export const NES: ConsoleDescriptor = {
     channelExportMode: { takes: label(CHANNEL_EXPORT_VALUES), fallback: "mix" },
   },
   configParams: ["expansionVolume"],
+  // The two setting fields whose `auto` the host resolves (RetroPlug's speed knobs, API level 7): the value each takes
+  // on an exact host and on a perf one.
+  speedKnobs: { video: { exact: "exact", perf: "fast" }, triangle: { exact: "exact", perf: "hold" } },
   streams: (mode) => {
     const mono = (ports: readonly string[]) => ports.map((port) => ({ port, stereo: false }));
     if (mode === 1) return mono(PINS);

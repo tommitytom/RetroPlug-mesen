@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "NES/APU/NesApu.h"
+#include "NES/BaseMapper.h" //RetroPlug: lazy MMC5, the APU catches the cartridge's expansion chip up
 #include "NES/APU/SquareChannel.h"
 #include "NES/APU/TriangleChannel.h"
 #include "NES/APU/NoiseChannel.h"
@@ -47,6 +48,8 @@ NesApu::~NesApu()
 void NesApu::SetRegion(ConsoleRegion region, bool forceInit)
 {
 	//Finish the current apu frame before switching model
+	//RetroPlug: a lazily clocked expansion chip finishes its pending cycles at the old region's clock rate too.
+	if(BaseMapper* mapper = _console->GetMapper()) mapper->FlushExpansionAudio();
 	Run();
 	_frameCounter->SetRegion(region);
 }
@@ -204,6 +207,8 @@ void NesApu::Exec()
 
 void NesApu::EndFrame()
 {
+	// RetroPlug: a lazily clocked expansion chip lands its pending deltas before the mixer takes the frame.
+	_console->GetMapper()->FlushExpansionAudio();
 	_dmc->ProcessClock();
 	Run();
 	_square1->EndFrame();
@@ -216,6 +221,7 @@ void NesApu::EndFrame()
 
 	_currentCycle = 0;
 	_previousCycle = 0;
+	_console->GetMapper()->ExpansionAudioFrameEnd(); //RetroPlug: lazy MMC5, its stamps restart with the APU frame
 }
 
 void NesApu::ProcessCpuClock()
@@ -227,9 +233,14 @@ void NesApu::ProcessCpuClock()
 
 void NesApu::Reset(bool softReset)
 {
+	// RetroPlug: the cycles a lazily clocked expansion chip has not replayed yet happened before this reset; the
+	// per-cycle path would have run them already.
+	BaseMapper* mapper = _console->GetMapper();
+	if(mapper) mapper->FlushExpansionAudio();
 	_apuEnabled = true;
 	_currentCycle = 0;
 	_previousCycle = 0;
+	if(mapper) mapper->ExpansionAudioFrameEnd(); //RetroPlug: lazy MMC5, its stamps restart at cycle 0
 	_square1->Reset(softReset);
 	_square2->Reset(softReset);
 	_triangle->Reset(softReset);
@@ -256,6 +267,12 @@ void NesApu::Serialize(Serializer& s)
 void NesApu::AddExpansionAudioDelta(AudioChannel channel, int16_t delta)
 {
 	_mixer->AddDelta(channel, _currentCycle, delta);
+}
+
+//RetroPlug: lazy MMC5, a delta stamped at an earlier cycle of the current APU frame.
+void NesApu::AddExpansionAudioDeltaAt(AudioChannel channel, uint32_t time, int16_t delta)
+{
+	_mixer->AddDelta(channel, time, delta);
 }
 
 void NesApu::SetApuStatus(bool enabled)

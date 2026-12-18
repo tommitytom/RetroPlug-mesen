@@ -3,6 +3,7 @@
 #include <assert.h>
 #include "NES/BaseMapper.h"
 #include "NES/NesConsole.h"
+#include "NES/BaseNesPpu.h" //RetroPlug: fast video
 #include "NES/NesTypes.h"
 #include "NES/NesMemoryManager.h"
 #include "NES/RomData.h"
@@ -332,7 +333,10 @@ void BaseMapper::SetPpuMemoryMapping(uint16_t startAddr, uint16_t endAddr, uint8
 
 	startAddr >>= 8;
 	endAddr >>= 8;
+	bool rpMoved = false; //RetroPlug: fast video: whether a page now reads other memory, or with other access
 	for(uint16_t i = startAddr; i <= endAddr; i++) {
+		uint8_t* const rpWasPage = _chrPages[i]; //RetroPlug: fast video
+		const MemoryAccessType rpWasAccess = _chrMemoryAccess[i]; //RetroPlug: fast video
 		if(accessType != 0 && sourceMemory && sourceSize > 0 && sourceOffset <= sourceSize - 0x100) {
 			_chrPages[i] = sourceMemory + sourceOffset;
 			_chrMemoryAccess[i] = accessType != -1 ? (MemoryAccessType)accessType : MemoryAccessType::ReadWrite;
@@ -340,9 +344,66 @@ void BaseMapper::SetPpuMemoryMapping(uint16_t startAddr, uint16_t endAddr, uint8
 			_chrPages[i] = nullptr;
 			_chrMemoryAccess[i] = MemoryAccessType::NoAccess;
 		}
+		rpMoved = rpMoved || _chrPages[i] != rpWasPage || _chrMemoryAccess[i] != rpWasAccess; //RetroPlug: fast video
 
 		sourceOffset += 0x100;
 	}
+	//RetroPlug: fast video
+	if(rpMoved) {
+		RpPictureMappingMoved();
+	}
+}
+
+//RetroPlug: fast video: a CHR or nametable page now maps other memory - a bank switch, a mirroring change (every
+//SetMirroringType / SetNametable lands here) - which changes what every line drawn from here shows: the PPU draws the
+//rest of the frame and the next one in full. A re-select of the page already mapped moves nothing and reports nothing
+//(VRC6 re-selects all eight CHR pages and its nametables on every banking register write). Before the console has a
+//PPU (the mapper's own initialization) there is nothing to tell.
+void BaseMapper::RpPictureMappingMoved()
+{
+	//Whether a nametable page is now also mapped as pattern data is a property of the mapping itself, and MMC5 (which
+	//reports its own picture changes) needs it as much as anyone: marked stale before the early return below, and
+	//recomputed only when a $2007 nametable write asks (RpNametablePatternAlias).
+	_rpNametablePatternAliasStale = true;
+	if(RpReportsOwnPictureChanges() || !_console) {
+		return;
+	}
+	if(BaseNesPpu* ppu = _console->GetPpu()) {
+		ppu->RpMarkDirty();
+	}
+}
+
+//RetroPlug: fast video: whether some page of $2000-$2FFF (nametables) is the same memory as some page of $0000-$1FFF
+//(pattern tables), compared as the page pointers the mapper holds. Then a $2007 nametable write also rewrites tile
+//data, which every line drawn from those patterns shows: UNROM-512's four-screen maps CHR-RAM at $2000 while a CHR bank
+//maps the same bytes at $0000, and N163 can map a CIRAM page into a pattern slot. Only a moved page can change it,
+//which RpPictureMappingMoved marks, so the compare (16 pages x 32) runs from RpNametablePatternAlias, on the write that
+//asks: MMC5's 8x16 sprites move CHR pages eight times per bank swap, twice a line, and most frames never write a
+//nametable.
+void BaseMapper::RpUpdateNametablePatternAlias()
+{
+	_rpNametableAliasesPattern = false;
+	for(uint32_t nt = 0x20; nt <= 0x2Fu && !_rpNametableAliasesPattern; nt++) {
+		if(!_chrPages[nt]) {
+			continue;
+		}
+		for(uint32_t chr = 0x00; chr <= 0x1Fu; chr++) {
+			if(_chrPages[chr] == _chrPages[nt]) {
+				_rpNametableAliasesPattern = true;
+				break;
+			}
+		}
+	}
+}
+
+//RetroPlug: fast video: the alias flag, brought up to date if a page moved since the last ask.
+bool BaseMapper::RpNametablePatternAlias()
+{
+	if(_rpNametablePatternAliasStale) {
+		_rpNametablePatternAliasStale = false;
+		RpUpdateNametablePatternAlias();
+	}
+	return _rpNametableAliasesPattern;
 }
 
 void BaseMapper::RemovePpuMemoryMapping(uint16_t startAddr, uint16_t endAddr)
