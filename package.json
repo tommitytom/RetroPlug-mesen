@@ -1,6 +1,6 @@
 {
   "name": "@retroplug/mesen",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "scripts": {
     "typecheck": "node .retroplug-sdk/node_modules/typescript/bin/tsc -p tsconfig.json"
