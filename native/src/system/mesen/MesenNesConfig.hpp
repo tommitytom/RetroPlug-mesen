@@ -11,7 +11,8 @@
 // backends handle the concrete configs uniformly.
 
 // The console region, Mesen's ConsoleRegion ordinal for ordinal (Core/Shared/SettingTypes.h, a header this one keeps
-// out of the rest of the codebase), so MesenNesConfig::region holds either.
+// out of the rest of the codebase), so MesenNesConfig::region holds either. NtscJapan reaches the NES core as Ntsc
+// (MesenNesSystem's nesConsoleRegion): upstream's NES has no timing of its own for it.
 enum class NesRegion : std::uint32_t {
     Auto      = 0,
     Ntsc      = 1,

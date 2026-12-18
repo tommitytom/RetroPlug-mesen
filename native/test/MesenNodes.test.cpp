@@ -385,8 +385,9 @@ TEST_CASE("a NES node gives its core every knob its settings carry as it builds 
 
 TEST_CASE("a NES node built at ntscJapan, the Famicom's region, renders what a core built at ntsc renders",
           "[mesen][mesen-node][settings]") {
-    // Upstream's NES has no NtscJapan timing (its APU frame counter would spin in LoadRom): the core runs a Famicom
-    // on NTSC timing, so the two builds are the same console, bit for bit, while the node keeps the value it was given.
+    // Upstream's NES has no NtscJapan timing (NesApu::Run would spin on a zero frame-counter step table): the core
+    // runs a Famicom on NTSC timing, so the two builds are the same console, bit for bit, while the node keeps the
+    // value it was given.
     MesenNesConfig cfg;
     cfg.romPath = RP_BLIPTOASTER_ROM_PATH;
     cfg.region = static_cast<std::uint32_t>(NesRegion::Ntsc);
