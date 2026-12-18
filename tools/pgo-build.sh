@@ -7,8 +7,9 @@
 #
 #   1. off  configure, build, train timed: the baseline (same directory and flags, no profile)
 #   2. gen  configure, build, train: the profile (an instrumented build's timing means nothing)
-#   3. use  configure, build, then prove the switch: no __gcov symbol left in the module, and a hot object that differs
-#           from the same compile with its profile out of reach
+#   3. use  configure, build, then prove the switch: no __gcov symbol left in the module, and a hot object whose
+#           recompile (fixed -frandom-seed, so LTO's section names agree) differs with its profile beside it from
+#           the same compile without, the two profile-less compiles first agreeing with each other
 #   4. use  train timed again: tools/pgo/report.mjs's table, which fails when a scenario got slower or any scenario's
 #           PCM moved
 #
@@ -102,9 +103,10 @@ train() { # train <0|1: measure> <log>
 		${runner[@]+"${runner[@]}"} "$sdk/bin/retroplug-cli" --pack "$pack" "$build/pgo/train.js") | tee "$2"
 }
 
-# Recompile one profiled object with its OWN recorded command, -o (and -MF) moved to a scratch path. GCC names the
-# profile after the object it writes, so this compile finds no .gcda: same compiler, flags and source, and the only
-# difference from the build's object is whether the profile reached it.
+# Recompile one profiled object with its OWN recorded command, -o (and -MF) moved to a scratch path, and a fixed
+# -frandom-seed (under LTO GCC names the .gnu.lto_* sections after a random seed, so two identical compiles would
+# differ). GCC reads the profile from the .gcda named after the object it writes, so the caller decides whether one sits
+# beside the scratch object: same compiler, flags and source, and the only difference is whether the profile reached it.
 control_object() { # control_object <absolute object path> <scratch .o>
 	node -e '
 		const fs = require("fs"), path = require("path"), cp = require("child_process");
@@ -114,22 +116,33 @@ control_object() { # control_object <absolute object path> <scratch .o>
 			return o !== undefined && path.resolve(c.directory, o) === obj;
 		});
 		if (!entry) { console.error("no compile command for " + obj + " in " + db); process.exit(2); }
-		const cmd = entry.command.replace(/ -o [^ ]+/, " -o " + out).replace(/-MF [^ ]+/, "-MF " + out + ".d");
+		const cmd = entry.command.replace(/ -o [^ ]+/, " -o " + out).replace(/-MF [^ ]+/, "-MF " + out + ".d") +
+			" -frandom-seed=rp-pgo-control";
 		const r = cp.spawnSync("bash", ["-c", cmd], { cwd: entry.directory, stdio: ["ignore", "ignore", "inherit"] });
 		process.exit(r.status === null ? 1 : r.status);
 	' "$build/compile_commands.json" "$1" "$2"
 }
 
-# At least one of the five most-counted objects (the largest .gcda files) compiles differently from the same compile
-# with its profile out of reach.
+# At least one of the five most-counted objects (the largest .gcda files) compiles differently with its profile beside
+# the scratch object than without it. Two compiles without it must agree first, or a difference proves nothing.
 profile_read() {
-	local obj
+	local obj ctl="$build/pgo-ctl"
 	while read -r obj; do
 		obj="${obj%.gcda}.o"
-		control_object "$obj" "$build/pgo-control.o" || { echo "pgo: the control compile of $obj failed" >&2; return 1; }
-		if ! cmp -s "$obj" "$build/pgo-control.o"; then
-			echo "    ${obj#"$build"/}: differs from the same compile without its profile"
-			rm -f "$build/pgo-control.o" "$build/pgo-control.o.d"
+		rm -rf "$ctl"
+		mkdir -p "$ctl"
+		cp "${obj%.o}.gcda" "$ctl/with.gcda"
+		mkdir -p "$ctl/a" "$ctl/b"
+		control_object "$obj" "$ctl/with.o" && control_object "$obj" "$ctl/a/without.o" &&
+			control_object "$obj" "$ctl/b/without.o" ||
+			{ echo "pgo: the control compile of $obj failed" >&2; return 1; }
+		if ! cmp -s "$ctl/a/without.o" "$ctl/b/without.o"; then
+			echo "    ${obj#"$build"/}: two profile-less compiles differ, so it cannot tell (next object)"
+			continue
+		fi
+		if ! cmp -s "$ctl/with.o" "$ctl/a/without.o"; then
+			echo "    ${obj#"$build"/}: two profile-less compiles agree, and the compile with its profile differs"
+			rm -rf "$ctl"
 			return 0
 		fi
 		echo "    ${obj#"$build"/}: identical with and without its profile"

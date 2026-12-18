@@ -135,7 +135,8 @@ directory: a plain build timed, a `gen` build trained, a `use` build, and the `u
 builds (`test/roms`) driven by MIDI under the handheld's knob set (`video: fast`, `triangle: hold`, twice the
 weight) and the exact one, smsggdj on the Master System and the Game Gear playing a song, and every `.nes`, `.sms` and
 `.gg` under `--roms` (local ROMs) played from power-on. The script proves the switch (no profile counter left in the
-`use` module, and a hot object that compiles differently without its profile), then prints a before/after speed table
+`use` module, and a hot object that recompiles differently with its profile than without, under a fixed `-frandom-seed` so LTO's
+section names agree, the two profile-less compiles first matching), then prints a before/after speed table
 per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any scenario whose PCM moved: a
 profile changes speed only.
 

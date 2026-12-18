@@ -20,6 +20,8 @@ import { runSession, type Session } from "retroplug-cli";
 import { buildSmsMetronomeSav, pokeMetronomeIntoWram, SMS_SYNC_OFF, WRAM_BASE } from "../../test/parity/smsSyncSong.js";
 
 declare const tjs: { env: Record<string, string> };
+/** Fractional milliseconds, which the SDK's CLI runtime provides (Date.now() ticks whole ones). */
+declare const performance: { now(): number };
 
 const envInt = (name: string, fallback: number): number => {
   const n = Number.parseInt(tjs.env[name] ?? "", 10);
@@ -160,7 +162,8 @@ function smsScenarios(): Scenario[] {
       prepare: (s, id) => {
         renderMs(s, SMS_BOOT_MS);
         const caps = {
-          writeCpu: (_: number, addr: number, v: number) => s.project.systems.writeRam(id, addr - WRAM_BASE, Uint8Array.of(v)),
+          writeCpu: (_: number, addr: number, v: number) =>
+            s.project.systems.writeRam(id, addr - WRAM_BASE, Uint8Array.of(v)),
         };
         if (pokeMetronomeIntoWram(caps, id) === 0) throw new Error(`${name}: the song did not differ from a blank one`);
         s.audio.pressButton(id, PAUSE, true);
@@ -197,7 +200,10 @@ function romScenarios(s: Session): Scenario[] {
         knobs: k,
         expectAudio: false,
         checkFastVideo: false,
-        open: (sess) => add(sess, copyRom(sess, path, `rom${i}-${path.slice(path.lastIndexOf("/") + 1)}`, true), k, name),
+        open: (sess) => {
+          const copy = copyRom(sess, path, `rom${i}-${path.slice(path.lastIndexOf("/") + 1)}`, true);
+          return add(sess, copy, k, name);
+        },
         prepare: (sess) => renderMs(sess, NES_BOOT_MS),
         advance: () => {},
       });
@@ -264,17 +270,20 @@ runSession((s) => {
     let peak = 0;
     let hash: string | undefined;
     for (let pass = 0; pass < passes; pass++) {
-      const live = s.project.systems.adopt({ core: view.core, romPath: view.romPath, roles: view.roles }, { stateBytes: state });
+      const live = s.project.systems.adopt(
+        { core: view.core, romPath: view.romPath, roles: view.roles },
+        { stateBytes: state },
+      );
       if (live == null) throw new Error(`${sc.name}: the savestate did not boot for pass ${pass}`);
       const chunks: Float32Array[] = [];
-      const t0 = Date.now();
+      const t0 = performance.now();
       for (let chunk = 0; chunk < CHUNKS; chunk++) {
         sc.advance(s, chunk);
         const pcm = s.audio.renderAudio(CHUNK_MS);
         chunks.push(pcm);
         peak = Math.max(peak, peakOf(pcm));
       }
-      best = Math.min(best, Date.now() - t0);
+      best = Math.min(best, performance.now() - t0);
       if (pass === 0) checkKnobsRan(s, live, sc);
       s.project.systems.removeSystem(live);
       const h = pcmHash(chunks);
@@ -287,7 +296,8 @@ runSession((s) => {
     if (MEASURING) {
       // xrt: emulated ms per wall ms (load is 100 / xrt). weight is the corpus weight, not the repeat count.
       const xrt = audioMs / Math.max(best, 1);
-      console.log(`PGO ${JSON.stringify({ scenario: sc.name, weight: sc.knobs.weight, audioMs, wallMs: best, xrt, hash })}`);
+      const row = { scenario: sc.name, weight: sc.knobs.weight, audioMs, wallMs: best, xrt, hash };
+      console.log(`PGO ${JSON.stringify(row)}`);
     } else {
       console.log(`PGO-TRAINED ${sc.name}`);
     }

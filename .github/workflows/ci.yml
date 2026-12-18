@@ -96,10 +96,14 @@ jobs:
         run: tools/fetch-sdk.sh .retroplug-sdk ${{ matrix.platform }}
 
       # The handheld and Raspberry Pi target is the one profiled leg (README, PGO): on a tag or a dry run this runner
-      # trains the pack with tools/pgo-build.sh, which leaves build-ci configured for the profile, so the next build step's
-      # tools/ci.sh tests and packs the profiled build. It fails the release if the profile moved any scenario's PCM.
+      # trains the pack with tools/pgo-build.sh, which leaves build-ci configured for the profile, so the next build
+      # step's tools/ci.sh tests and packs the profiled build. It fails the release if the profile moved any
+      # scenario's PCM or slowed one by more than 3%, so each timed pass is a long 6 s window, well above the noise
+      # of a shared runner.
       - name: Profile the pack (linux-arm64 release)
         if: matrix.platform == 'linux-arm64' && (startsWith(github.ref, 'refs/tags/v') || inputs.dry_run)
+        env:
+          RP_PGO_MS: "6000"
         run: tools/pgo-build.sh .retroplug-sdk build-ci
 
       - name: Set up the signing keychain (macOS)
