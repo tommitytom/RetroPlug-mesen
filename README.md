@@ -125,6 +125,23 @@ Against RetroPlug's pack SDK, the only way it builds (RetroPlug's tree builds no
   module must hold all four), and with `--off` every console OFF at -O0 (the archive must reference nothing it does not
   define). CI's linux-x64 leg runs `--off`; an upstream merge runs both (`AGENTS.md`).
 
+## PGO
+
+`RETROPLUG_PGO` (`off`, the default, `gen` or `use`; `native/CMakeLists.txt`, GCC only) profiles the Mesen core and
+the pack's wrapper. `tools/pgo-build.sh <sdk dir> <build dir> [--roms <dir>]` runs every phase in one build
+directory: a plain build timed, a `gen` build trained, a `use` build, and the `use` build timed again. The training is
+`tools/pgo/train.ts`, a session on the SDK's `retroplug-cli` with the built pack as its one pack: the six BlipToaster
+builds (`test/roms`) driven by MIDI under the handheld's knob set (`video: fast`, `triangle: hold`, twice the
+weight) and the exact one, smsggdj on the Master System and the Game Gear playing a song, and every `.nes`, `.sms` and
+`.gg` under `--roms` (local ROMs) played from power-on. The script proves the switch (no profile counter left in the
+`use` module, and a hot object that compiles differently without its profile), then prints a before/after speed table
+per scenario (`tools/pgo/report.mjs`) and fails on a scenario more than 3% slower or on any scenario whose PCM moved: a
+profile changes speed only.
+
+Only `ci.yml`'s linux-arm64 leg is profiled, on a tag or a dry run: it runs `tools/pgo-build.sh .retroplug-sdk build-ci`
+and then `tools/ci.sh`, which tests and packs that `use` build. linux-x64 holds the exact-byte parity goldens and stays
+unprofiled, as do macOS (Clang) and Windows (MSVC).
+
 ## Known gaps
 
 What RetroPlug tested of this pack until Mesen left it, with nothing here in its place yet. Each is work, not a rule:
