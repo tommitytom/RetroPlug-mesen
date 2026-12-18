@@ -77,8 +77,22 @@ function(rp_mesen_pgo_target target)
     endif()
 endfunction()
 
+# --- The core and the wrapper are -fPIC archives with default visibility, linked into the pack's module, which exports
+# its entry and nothing else (the SDK's version script). GCC still compiles every out-of-line function in them as one
+# the loader could interpose, so it never inlines one into another function, LTO or not: on the Cortex-A53 handheld the
+# PPU's per-dot path called NesConsole::GetNesConfig and EmuSettings::GetNesConfig out of line, which the same code
+# linked statically into an executable inlines, and PGO, whose gain is mostly inlining the hot calls, made the module no
+# faster. Nothing can interpose a symbol the module does not export, so this only tells the compiler so; visibility,
+# and so typeinfo, stay as they are.
+function(rp_mesen_no_interposition target)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND NOT WIN32)
+        target_compile_options(${target} PRIVATE -fno-semantic-interposition)
+    endif()
+endfunction()
+
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../deps/mesen ${CMAKE_BINARY_DIR}/deps/mesen)
 rp_mesen_pgo_target(mesen)
+rp_mesen_no_interposition(mesen)
 
 # --- retroplug-mesen: the rp_mesen_package entry and rp.mesen.nes / .gba / .sms
 # (src/system/mesen/MesenNode.cpp), over the three systems and their build functions (src/system/mesen/MesenBackend.cpp).
@@ -100,6 +114,7 @@ target_link_libraries(retroplug-mesen
             retroplug-n8-wire   # transport/N8ReliableLink.hpp (NesN8FifoRole), n8wire/ExpansionVolume.hpp's range
             mesen)              # deps/mesen: the emulator, and the headers MesenBlockOps and MesenBoot include
 rp_mesen_pgo_target(retroplug-mesen)
+rp_mesen_no_interposition(retroplug-mesen)
 
 # --- the pack's test binary (cmake/test-binary.cmake), built by name; sources resolve against this directory.
 
