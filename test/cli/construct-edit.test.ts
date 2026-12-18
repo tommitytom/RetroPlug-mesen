@@ -16,6 +16,7 @@
 import { test, expect, skip, bootSession, MemoryRegion } from "retroplug-cli";
 import { buildMetronomeBlock, buildConfigBlock, buildSmdj4Sav, BLOCK_LEN, WRAM_BASE, P_PHRASES, P_CHAINS, P_SONG,
   P_INSTR, STEPS_PER_PHRASE, CHAIN_ENTRIES, HIT_NOTE, SMS_ROWS_PER_BEAT, SMS_SYNC_OFF } from "./smsSyncSong.js";
+import { warned } from "./rig.js";
 
 const NES = "test/roms/bliptoaster.nes";
 const SMS = "test/roms/smsggdj_v0_45.sms";
@@ -169,6 +170,32 @@ test("a sparse stored NES config keeps a live edit, a param and a later live edi
   expect(be.getCoreTransportStats(rebuilt).rxCapacity).toBe(2048);
   store.removeSystem(rebuilt);
   store.removeSystem(second);
+});
+
+test("a stored construct value the schema repairs boots at the node's default, then rebuilds repaired", () => {
+  const { backend: be, project } = bootSession();
+  if (!be.fileExists(NES)) skip(`no ROM at ${NES}`);
+  const store = project.systems;
+  // The stored depth is out of the role schema's range: the node never took it, so the adopt's document names the
+  // node's own default. An edit's schema parse clamps it, which is a different value from the one the live core was
+  // built with, so the edit rebuilds rather than publishing a document that moves the key under a live id.
+  const adopted = warned(() =>
+    store.adopt({ romPath: NES, core: "mesen", roles: [{ kind: "mesen", config: { fifoDepth: 2_000_000 } }] }),
+  );
+  const id = adopted.result!;
+  let current = id;
+  try {
+    expect(be.getCoreTransportStats(id).rxCapacity).toBe(0); // the node's default, the stored value not applied
+    expect(store.setRoleConfig(id, "mesen", { region: "pal" })).toBe(true);
+    current = store.view()[0].id;
+    expect(current === id).toBe(false); // a rebuild, not a refused document
+    expect(be.getCoreTransportStats(current).rxCapacity).toBe(1 << 20); // the schema's clamp, in the core
+    const config = store.view()[0].roles.find((r) => r.kind === "mesen")!.config;
+    expect(config.region).toBe("pal");
+    expect(config.fifoDepth).toBe(1 << 20);
+  } finally {
+    store.removeSystem(current);
+  }
 });
 
 test("a ROM rewritten on disk is what reset and a construct-time edit boot; a deleted one fails its rebuild", () => {

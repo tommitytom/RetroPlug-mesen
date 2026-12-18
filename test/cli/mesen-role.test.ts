@@ -50,9 +50,8 @@ test("expansion volume is a whole percent from 0 to 200, as its node takes it", 
 });
 
 test("a FIFO depth beyond the node's range is clamped to its ceiling", () => {
-  // The value an edit stores for a hand-edited depth: RetroPlug's store held, until Mesen left it, that a stored
-  // 2_000_000 reaches the document as the node's default and that the next edit stores this clamp (the rebuild that
-  // follows is the shell's, held there on its fixture console; the node's default is the knob table's construct column).
+  // The value an edit stores for a hand-edited depth. The schema clamp is held here; the store's adopt of such a stored
+  // value and the rebuild the next edit takes are held in construct-edit.test.ts.
   const depth = (v: unknown): number => MESEN_ROLE.schema.parse({ fifoDepth: v }).fifoDepth;
   expect(depth(2_000_000)).toBe(1 << 20);
   expect(depth(-1)).toBe(0);
