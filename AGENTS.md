@@ -34,7 +34,7 @@ retroplug-packs (`packs/mesen.json`).
 
 ## The package
 
-- **The native half is the pack's alone**: RetroPlug links Mesen into no binary and loads the pack at run time.
+- **The native part is the pack's alone**: RetroPlug links Mesen into no binary and loads the pack at run time.
 - **No heap ownership crosses the pack's boundary**: a virtual the pack implements returns no owning type and takes one
   only by const reference (RetroPlug's `[packs-boundary]` tests hold it).
 - **The six `MACOS_*` signing secrets are the user's, set in this repo's settings, and never echoed**: the macOS CI

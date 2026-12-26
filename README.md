@@ -57,7 +57,7 @@ retroplug-cli --pack <built pack folder> test test/cli --fail-on-skip -- --resou
 ```
 
 The rules for a test here: it imports only the SDK (`from "retroplug-cli"`, and `pack:mesen/ui`, `pack:mesen/app`,
-`pack:mesen/consoles` for the pack's own halves), never an `@retroplug/*` package or a path into RetroPlug's tree;
+`pack:mesen/consoles` for the pack's own parts), never an `@retroplug/*` package or a path into RetroPlug's tree;
 the folder is flat, with a helper beside the tests, and a relative import spells `.js`; ROMs are `test/roms/<file>`
 (the CLI tests run from this repo's root); a scratch file goes under `s.backend.configDir()`; and a battery cart (an
 smsggdj ROM, which has a sibling `.sav`, or a battery NES) is copied with its `.sav` to `configDir()` and booted
@@ -99,7 +99,7 @@ platforms, with the licence, RetroPlug API level, SDK commit and SHA-256s in the
 
 - `package.json`, `pack.json`: the package and the pack manifest.
 - `native/`: the `retroplug-mesen` library, its roles, the `rp.mesen.*` nodes, and `retroplug-mesen-test`.
-- `ts/`: the app, UI and consoles halves.
+- `ts/`: the app, UI and consoles parts.
 - `examples/`: example scripts.
 - `test/cli/`: the CLI tests (see The CLI tests); `test/parity/`: the parity rig, groups and baselines (see The parity
   tests); `test/roms/`: the ROMs they boot, with their licences.

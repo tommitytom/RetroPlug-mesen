@@ -20,7 +20,7 @@
     { "platform": "sms", "extensions": [".sms"] },
     { "platform": "gg", "extensions": [".gg"] }
   ],
-  "halves": {
+  "parts": {
     "native": "rp-mesen"
   }
 }

@@ -3,7 +3,7 @@
 // its real-cart opt-out (`realCartOptOut`), which buildGraph reads to decide which system's traffic reaches a physical
 // cart. A rename on either side would leave the row editing a key nothing places by, and nothing else would notice.
 // Also the descriptor half of the NES's per-channel split: only the NES declares `splits.pins`.
-// Moved from this pack's ts/test/ui.test.ts onto the CLI, which serves the pack's halves (part 3b).
+// Moved from this pack's ts/test/ui.test.ts onto the CLI, which serves the pack's parts (part 3b).
 import { test, expect } from "retroplug-cli";
 
 test("the Drive Real Cart row edits the field the NES descriptor names as its real-cart opt-out", async () => {

@@ -33,7 +33,7 @@ echo "ci: RetroPlug SDK $platform at $(json "$sdk/retroplug-sdk.json" commit)"
 # The typecheck: the SDK's tsconfig extended over this repo's TypeScript, written into the build folder (the SDK folder
 # is this script's argument; the tracked tsconfig.json is the same config over .retroplug-sdk, for an editor and
 # `npm run typecheck`) and run with the TypeScript the SDK installed.
-# The tests (test/cli, test/parity) are not in it: they import the pack's own halves as pack:mesen/*, which the CLI
+# The tests (test/cli, test/parity) are not in it: they import the pack's own parts as pack:mesen/*, which the CLI
 # resolves at run time and no declaration names, and they run on the SDK's CLI below.
 if [ ! -f "$sdk/node_modules/typescript/bin/tsc" ]; then
 	echo "ci: $sdk has no TypeScript (run tools/fetch-sdk.sh)" >&2

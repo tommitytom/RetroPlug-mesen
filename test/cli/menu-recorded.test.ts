@@ -1,6 +1,6 @@
 // This pack's rows of the instance menu, replayed through the SDK's menu model and held to ./recorded-menu.json. For a
 // GBA, a NES, a Master System, a Game Gear and a NES whose mesen config was written by hand: every row the pack's ui
-// half contributes (the `sys-nes-*` and `sys-sms-*` ids: its role rows and its SD card builder's), the node it sits
+// part contributes (the `sys-nes-*` and `sys-sms-*` ids: its role rows and its SD card builder's), the node it sits
 // under, and each of its cyclers stepped one full cycle, read the way a user reads it: the label after each step, what
 // the step wrote to the system's mesen config, and the node MIDI it staged. A record holds this pack's rows only; the
 // shell's rows around them are RetroPlug's to record. They are this pack's rows of the `gba`, `nes`, `sms`, `gg` and
@@ -23,7 +23,7 @@ const s = bootSession();
 const menu = await menuModel(s);
 const systems = s.project.systems;
 
-/** The ids this pack's ui half contributes (ts/ui/index.ts): its rows and its SD card builder's. */
+/** The ids this pack's ui part contributes (ts/ui/index.ts): its rows and its SD card builder's. */
 const OWN = /^sys-(nes|sms|gg|gba)-/;
 
 interface Placed {
