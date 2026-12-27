@@ -1,4 +1,4 @@
-# The Mesen pack's native half (docs/modular-graph-phase-f2-design.md section 2): the NES, GBA and SMS/GG cores over the
+# The Mesen pack's native part (docs/modular-graph-phase-f2-design.md section 2): the NES, GBA and SMS/GG cores over the
 # vendored `mesen` library, their configs, the global init and the NES debug session, the video and audio devices, the
 # shared block tail, the emulated N8 FIFO and its reliable link role, the SMS sync role, the consoles' button tables and
 # ROM gates, the three build functions their nodes' requests carry (rp.host.systems/3), and the three node types. Added
@@ -194,6 +194,6 @@ add_dependencies(retroplug-mesen-test retroplug-mesen-pack)  # the staged folder
 # --- retroplug-mesen-pack: the same entry built as a pack (cmake/packs.cmake), staged at
 # build/packs/mesen/<version>/ from ../pack.json. Built by name, or by what loads it: retroplug-packs-test boots a NES
 # through it and holds its PCM to this package's static build. The pack carries its native module and its app,
-# consoles and ui halves (docs/downloadable-packs-m5b-plan.md): the folder's pack.json is written by the halves
+# consoles and ui parts (docs/downloadable-packs-m5b-plan.md): the folder's pack.json is written by the parts
 # build, not at configure.
-retroplug_pack(mesen TS_HALVES)
+retroplug_pack(mesen TS_PARTS)

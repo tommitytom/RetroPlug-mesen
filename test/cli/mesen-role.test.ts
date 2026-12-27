@@ -1,4 +1,4 @@
-// The mesen role (this pack's app half): the core-config role every Mesen system carries, the defaults its schema
+// The mesen role (this pack's app part): the core-config role every Mesen system carries, the defaults its schema
 // fills, the value an unknown label falls back to, and the whole percent its expansion volume is held to, read from the
 // role itself and through the store a session drives (a NES's roles as the shell fills them, and an edit the store
 // parses through the schema). Moved from RetroPlug's test/system-settings/registry.test.ts (its mesen cases) when Mesen

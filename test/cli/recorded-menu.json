@@ -33,13 +33,13 @@
     "parent": "inst-system",
     "id": "sys-nes-video",
     "kind": "cycler",
-    "label": "Video: Auto"
+    "label": "Video: Auto (Exact)"
    },
    {
     "parent": "inst-system",
     "id": "sys-nes-triangle",
     "kind": "cycler",
-    "label": "Triangle: Auto"
+    "label": "Triangle: Auto (Exact)"
    },
    {
     "parent": "inst-system",
@@ -216,7 +216,7 @@
     ]
    },
    "sys-nes-video": {
-    "default": "Video: Auto",
+    "default": "Video: Auto (Exact)",
     "steps": [
      {
       "label": "Video: Exact",
@@ -233,7 +233,7 @@
       "staged": []
      },
      {
-      "label": "Video: Auto",
+      "label": "Video: Auto (Exact)",
       "stored": {
        "video": "auto"
       },
@@ -242,7 +242,7 @@
     ]
    },
    "sys-nes-triangle": {
-    "default": "Triangle: Auto",
+    "default": "Triangle: Auto (Exact)",
     "steps": [
      {
       "label": "Triangle: Exact",
@@ -259,7 +259,7 @@
       "staged": []
      },
      {
-      "label": "Triangle: Auto",
+      "label": "Triangle: Auto (Exact)",
       "stored": {
        "triangle": "auto"
       },
@@ -380,13 +380,13 @@
     "parent": "inst-system",
     "id": "sys-nes-video",
     "kind": "cycler",
-    "label": "Video: Auto"
+    "label": "Video: Auto (Exact)"
    },
    {
     "parent": "inst-system",
     "id": "sys-nes-triangle",
     "kind": "cycler",
-    "label": "Triangle: Auto"
+    "label": "Triangle: Auto (Exact)"
    },
    {
     "parent": "inst-system",
@@ -579,7 +579,7 @@
     ]
    },
    "sys-nes-video": {
-    "default": "Video: Auto",
+    "default": "Video: Auto (Exact)",
     "steps": [
      {
       "label": "Video: Exact",
@@ -596,7 +596,7 @@
       "staged": []
      },
      {
-      "label": "Video: Auto",
+      "label": "Video: Auto (Exact)",
       "stored": {
        "video": "auto"
       },
@@ -605,7 +605,7 @@
     ]
    },
    "sys-nes-triangle": {
-    "default": "Triangle: Auto",
+    "default": "Triangle: Auto (Exact)",
     "steps": [
      {
       "label": "Triangle: Exact",
@@ -622,7 +622,7 @@
       "staged": []
      },
      {
-      "label": "Triangle: Auto",
+      "label": "Triangle: Auto (Exact)",
       "stored": {
        "triangle": "auto"
       },

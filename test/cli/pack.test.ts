@@ -1,6 +1,6 @@
 // The pack built on its own and loaded by the SDK's retroplug-cli (tools/ci.sh puts its version folder on the pack
-// path): its consoles boot and play through the CLI's public SDK, and its app and consoles halves load as a pack's
-// halves do. The SDK's CLI is built without Mesen, so a NES or SMS system that boots at all is the pack's. Run from the
+// path): its consoles boot and play through the CLI's public SDK, and its app and consoles parts load as a pack's
+// parts do. The SDK's CLI is built without Mesen, so a NES or SMS system that boots at all is the pack's. Run from the
 // repo's root, which the ROM paths are relative to.
 import { test, expect, bootSession, Timeline, renderTimeline } from "retroplug-cli";
 import type { ApuState } from "retroplug-cli";
@@ -36,9 +36,9 @@ for (const [name, rom] of SMS_GG) {
   });
 }
 
-test("the app and consoles halves load: the NES's real-cart opt-out is a mesen role field, on by default", async () => {
-  // RetroPlug's ui.test.ts holds the Drive Real Cart row to the same field; the ui half needs the UI's contract
-  // modules, which the CLI does not serve, so that half stays there until the tests move (part 3b).
+test("the app and consoles parts load: the NES's real-cart opt-out is a mesen role field, on by default", async () => {
+  // RetroPlug's ui.test.ts holds the Drive Real Cart row to the same field; the ui part needs the UI's contract
+  // modules, which the CLI does not serve, so that part stays there until the tests move (part 3b).
   const { MESEN_ROLE } = await import("pack:mesen/app");
   const consoles = (await import("pack:mesen/consoles")).default;
   const nes = consoles.consoles.find((d) => d.platforms.some((p) => p.id === "nes"));
