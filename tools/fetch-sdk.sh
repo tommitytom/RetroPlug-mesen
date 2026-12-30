@@ -2,7 +2,7 @@
 # Fetches the RetroPlug pack SDK this repo builds against into a folder, for tools/ci.sh (RetroPlug's
 # docs/downloadable-packs-part3-design.md section 1). The SDK is the retroplug-sdk-<platform> artifact of RetroPlug's
 # build.yml run for the commit sdk.json pins: one retroplug-sdk-<platform>.tar.gz. With RETROPLUG_SDK_ARCHIVE set, that
-# local archive is used instead (RetroPlug's own CI passes the one its run just made; a RetroPlug build's is
+# local archive is used instead (retroplug-packs' packs-ci passes the one it downloaded; a RetroPlug build's is
 # build/sdk/retroplug-sdk-<platform>.tar.gz, from its retroplug-sdk target). Then npm installs the esbuild the SDK
 # names.
 #
